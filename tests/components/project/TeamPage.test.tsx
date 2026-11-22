@@ -187,14 +187,14 @@ describe("project pages across event formats", () => {
     });
     renderProject();
     expect(screen.getByText("12")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Give appreciation" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send a Love Tap" }));
     await waitFor(() =>
       expect(
         screen.getByRole("button", { name: "Project limit reached" }),
       ).toBeDisabled(),
     );
     expect(
-      screen.getByText("10 / 10 given to this project"),
+      screen.getByText("10 / 10 sent to this project"),
     ).toBeInTheDocument();
     expect(screen.getByText(/90 left to share/)).toBeInTheDocument();
     expect(send).toHaveBeenCalledTimes(1);
@@ -211,7 +211,7 @@ describe("project pages across event formats", () => {
     window.addEventListener("hackjudge:open-signin", open);
     renderProject();
     fireEvent.click(
-      screen.getByRole("button", { name: "Sign in to appreciate" }),
+      screen.getByRole("button", { name: "Sign in to vote" }),
     );
     expect(open).toHaveBeenCalledOnce();
     expect(send).not.toHaveBeenCalled();
@@ -223,7 +223,7 @@ describe("project pages across event formats", () => {
     event.status = "past";
     renderProject();
     expect(
-      screen.getByRole("button", { name: "Appreciations closed" }),
+      screen.getByRole("button", { name: "Voting closed" }),
     ).toBeDisabled();
     expect(send).not.toHaveBeenCalled();
   });
@@ -232,15 +232,15 @@ describe("project pages across event formats", () => {
     event.mode = "demo_day";
     send.mockResolvedValue({ success: false, error: "Please try again." });
     renderProject();
-    fireEvent.click(screen.getByRole("button", { name: "Give appreciation" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send a Love Tap" }));
     await waitFor(() =>
       expect(toastError).toHaveBeenCalledWith("Please try again."),
     );
     expect(
-      screen.getByRole("button", { name: "Give appreciation" }),
+      screen.getByRole("button", { name: "Send a Love Tap" }),
     ).toBeEnabled();
     expect(
-      screen.getByText("2 / 10 given to this project"),
+      screen.getByText("2 / 10 sent to this project"),
     ).toBeInTheDocument();
   });
 });

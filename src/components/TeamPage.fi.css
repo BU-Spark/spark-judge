@@ -212,3 +212,48 @@
     padding: 12px 20px;
   }
 }
+.project-love-tap-dock {
+  display: none;
+}
+@media (max-width: 760px) {
+  /* The in-panel button moves to the dock so there is one tap target. */
+  .project-appreciation > .project-love-tap {
+    display: none;
+  }
+  .project-page:has(.project-love-tap-dock) {
+    padding-bottom: 104px;
+  }
+  .project-love-tap-dock {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 45;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 12px 20px max(12px, env(safe-area-inset-bottom));
+    background: var(--platform-ink);
+    color: var(--platform-paper);
+  }
+  .project-love-tap-dock p {
+    margin: 0;
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+  }
+  .project-love-tap-dock button {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 48px;
+    padding: 0 18px;
+    border-radius: 6px;
+    background: var(--platform-mint);
+    color: var(--platform-ink);
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .project-love-tap-dock button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+}

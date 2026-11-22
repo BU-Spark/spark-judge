@@ -182,7 +182,7 @@ export function TeamPageView({
           <div className="project-appreciation-count">
             <HeartIcon />
             <strong>{appreciationCount}</strong>
-            <span>appreciations</span>
+            <span>Love Taps</span>
           </div>
         )}
       </header>
@@ -294,11 +294,11 @@ function AppreciationSection({
           count: maxPerTeam - result.remainingForTeam,
           remaining: result.remainingTotal,
         });
-        toast.success(`Appreciation sent to ${teamName}.`);
+        toast.success(`Love Tap sent to ${teamName}.`);
       } else {
         toast.error(
           result.error ||
-            "Your appreciation could not be sent. Please try again.",
+            "Your Love Tap could not be sent. Please try again.",
         );
       }
     } finally {
@@ -307,34 +307,87 @@ function AppreciationSection({
   };
 
   const label = !isEventLive
-    ? "Appreciations closed"
+    ? "Voting closed"
     : signedOut
-      ? "Sign in to appreciate"
+      ? "Sign in to vote"
       : attendeeCount >= maxPerTeam
         ? "Project limit reached"
         : remainingBudget <= 0
-          ? "No appreciations left"
-          : "Give appreciation";
+          ? "No Love Taps left"
+          : "Send a Love Tap";
+  return (
+    <LoveTapPanel
+      teamName={teamName}
+      count={attendeeCount}
+      maxPerTeam={maxPerTeam}
+      remaining={remainingBudget}
+      label={pending || isLoading ? "Sending…" : label}
+      disabled={
+        pending || isLoading || !isEventLive || (!signedOut && !canAppreciate)
+      }
+      onTap={() => void handleAppreciate()}
+    />
+  );
+}
+
+/**
+ * Love Tap controls for a Demo Day project. On phones the action also docks
+ * to the bottom of the screen: people arrive here by scanning a project's QR
+ * code at the booth, and the button should not sit below the description.
+ */
+export function LoveTapPanel({
+  teamName,
+  count,
+  maxPerTeam,
+  remaining,
+  label,
+  disabled,
+  onTap,
+}: {
+  teamName: string;
+  count: number;
+  maxPerTeam: number;
+  remaining: number;
+  label: string;
+  disabled: boolean;
+  onTap: () => void;
+}) {
   return (
     <div className="project-appreciation">
-      <h2>Show your appreciation</h2>
+      <h2>Send a Love Tap</h2>
       <p>
-        {remainingBudget} left to share across the event. Up to {maxPerTeam} per
+        {remaining} left to share across the event. Up to {maxPerTeam} per
         project.
       </p>
       <button
         type="button"
-        onClick={() => void handleAppreciate()}
-        disabled={
-          pending || isLoading || !isEventLive || (!signedOut && !canAppreciate)
-        }
+        className="project-love-tap"
+        onClick={onTap}
+        disabled={disabled}
       >
         <HeartIcon />
-        {pending || isLoading ? "Sending…" : label}
+        {label}
       </button>
       <p className="project-appreciation-progress" aria-live="polite">
-        {attendeeCount} / {maxPerTeam} given to this project
+        {count} / {maxPerTeam} sent to this project
       </p>
+      <div className="project-love-tap-dock">
+        <p>
+          <strong>
+            {count} / {maxPerTeam}
+          </strong>{" "}
+          sent · {remaining} left
+        </p>
+        <button
+          type="button"
+          onClick={onTap}
+          disabled={disabled}
+          aria-label={`${label}: ${teamName}`}
+        >
+          <HeartIcon />
+          {label}
+        </button>
+      </div>
     </div>
   );
 }

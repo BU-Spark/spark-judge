@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import type { Id } from "../../convex/_generated/dataModel";
-import { TeamPageView } from "./TeamPage";
+import { LoveTapPanel, TeamPageView } from "./TeamPage";
 import { getEventMode } from "../lib/eventModes";
 import { PrizeEntryPicker } from "./ui/PrizeEntryPicker";
 import {
@@ -9,7 +9,6 @@ import {
   isPrizeEligibleForTrack,
   type EntryPrize,
 } from "../../shared/prizeEntries";
-import { HeartIcon } from "./participation/ParticipationChrome";
 
 const samplePrizes: (EntryPrize & { name: string; sponsorName?: string })[] = [
   {
@@ -101,23 +100,15 @@ export function ProjectPreview() {
         appreciationCount={demoDay ? 28 + count - 2 : undefined}
         activity={
           demoDay ? (
-            <div className="project-appreciation">
-              <h2>Show your appreciation</h2>
-              <p>
-                {100 - count} left to share across the event. Up to 10 per
-                project.
-              </p>
-              <button
-                onClick={() => setCount((value) => value + 1)}
-                disabled={count >= 10}
-              >
-                <HeartIcon />
-                {count >= 10 ? "Project limit reached" : "Give appreciation"}
-              </button>
-              <p className="project-appreciation-progress" aria-live="polite">
-                {count} / 10 given to this project
-              </p>
-            </div>
+            <LoveTapPanel
+              teamName="AgriSense"
+              count={count}
+              maxPerTeam={10}
+              remaining={100 - count}
+              label={count >= 10 ? "Project limit reached" : "Send a Love Tap"}
+              disabled={count >= 10}
+              onTap={() => setCount((value) => value + 1)}
+            />
           ) : undefined
         }
       />

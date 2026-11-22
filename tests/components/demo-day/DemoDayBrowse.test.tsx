@@ -128,7 +128,7 @@ describe("DemoDayBrowse", () => {
     );
 
     expect(
-      screen.getByRole("button", { name: /back to events/i }),
+      screen.getByRole("button", { name: /all events/i }),
     ).toBeInTheDocument();
   });
 
@@ -143,7 +143,7 @@ describe("DemoDayBrowse", () => {
       </MemoryRouter>,
     );
 
-    const backButton = screen.getByRole("button", { name: /back to events/i });
+    const backButton = screen.getByRole("button", { name: /all events/i });
     fireEvent.click(backButton);
 
     expect(mockOnBack).toHaveBeenCalled();
@@ -359,7 +359,7 @@ describe("DemoDayBrowse", () => {
     );
     fireEvent.change(searchInput, { target: { value: "nonexistent" } });
 
-    expect(screen.getByText("No Projects Found")).toBeInTheDocument();
+    expect(screen.getByText("No projects match")).toBeInTheDocument();
     expect(
       screen.getByText("Try another search or course."),
     ).toBeInTheDocument();

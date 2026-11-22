@@ -6,17 +6,17 @@ import { useState, useMemo, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { useAttendeeIdentity } from "../../lib/demoDayIdentity";
 import { useAppreciation } from "../../lib/demoDayApi";
+import { projectPitch } from "../../lib/projectPitch";
 import { toast } from "sonner";
 import { LoadingState } from "../ui/LoadingState";
-import { ProjectDescription } from "../ui/ProjectDescription";
 import { ProjectArt } from "../home/EventStage";
 import {
   ParticipationFrame,
-  ParticipationHeader,
   HeartIcon,
   DirectionIcon,
 } from "../participation/ParticipationChrome";
 import { requestSignIn } from "../../lib/signIn";
+import "./demo-day.css";
 
 type DemoTeam = {
   _id: Id<"teams">;
@@ -43,6 +43,29 @@ export type AppreciationData = FunctionReturnType<
   typeof api.appreciations.getTeamAppreciations
 >;
 export type AppreciationController = ReturnType<typeof useAppreciation>;
+
+const EASTERN = "America/New_York";
+
+function formatEventWhen(startDate: number, endDate: number) {
+  const day = new Intl.DateTimeFormat("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    timeZone: EASTERN,
+  }).format(startDate);
+  const time = new Intl.DateTimeFormat("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: EASTERN,
+  });
+  return `${day} · ${time.format(startDate)} – ${time.format(endDate)} ET`;
+}
+
+function votingLabel(status: string) {
+  if (status === "active") return "Voting open";
+  if (status === "past") return "Voting closed";
+  return "Voting opens at the event";
+}
 
 export function DemoDayBrowse(props: DemoDayBrowseProps) {
   const { attendeeId, isLoading } = useAttendeeIdentity();
@@ -83,6 +106,7 @@ export function DemoDayBrowseView({
 }) {
   const [searchQuery, setSearchQuery] = useState("");
   const [course, setCourse] = useState<string | null>(null);
+  const [onlyMine, setOnlyMine] = useState(false);
   const [confirmedBudget, setConfirmedBudget] = useState<number | null>(null);
   const [confirmedCounts, setConfirmedCounts] = useState<
     Record<string, number>
@@ -99,6 +123,8 @@ export function DemoDayBrowseView({
     appreciationData?.attendeeRemainingBudget ?? maxPerAttendee,
     confirmedBudget ?? maxPerAttendee,
   );
+  const signedOut = appreciation.isAuthenticated === false;
+  const live = event.status === "active";
   const visibleTeams = useMemo(
     () => event.teams.filter((team) => !team.hidden),
     [event.teams],
@@ -114,18 +140,7 @@ export function DemoDayBrowseView({
       ].sort(),
     [visibleTeams],
   );
-  const filteredTeams = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
-    return visibleTeams.filter(
-      (team) =>
-        (!course || team.courseCode === course) &&
-        (!query ||
-          [team.name, team.description, ...(team.members ?? [])].some((text) =>
-            text.toLowerCase().includes(query),
-          )),
-    );
-  }, [visibleTeams, course, searchQuery]);
-  const counts = useMemo(
+  const serverCounts = useMemo(
     () =>
       new Map(
         appreciationData?.teams.map((team) => [
@@ -135,17 +150,30 @@ export function DemoDayBrowseView({
       ),
     [appreciationData],
   );
-  const live = event.status === "active";
+  const countFor = (teamId: string) =>
+    Math.max(serverCounts.get(teamId) ?? 0, confirmedCounts[teamId] ?? 0);
+  const tappedProjects = visibleTeams.filter((team) => countFor(team._id) > 0).length;
+  const showOnlyMine = onlyMine && tappedProjects > 0;
+  const filteredTeams = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    return visibleTeams.filter(
+      (team) =>
+        (!course || team.courseCode === course) &&
+        (!showOnlyMine ||
+          Math.max(serverCounts.get(team._id) ?? 0, confirmedCounts[team._id] ?? 0) > 0) &&
+        (!query ||
+          [team.name, team.description, ...(team.members ?? [])].some((text) =>
+            text.toLowerCase().includes(query),
+          )),
+    );
+  }, [visibleTeams, course, searchQuery, showOnlyMine, serverCounts, confirmedCounts]);
 
   const appreciateTeam = async (team: DemoTeam) => {
-    if (appreciation.isAuthenticated === false) {
+    if (signedOut) {
       requestSignIn();
       return;
     }
-    const count = Math.max(
-      counts.get(team._id) ?? 0,
-      confirmedCounts[team._id] ?? 0,
-    );
+    const count = countFor(team._id);
     if (
       !live ||
       !attendeeId ||
@@ -184,132 +212,197 @@ export function DemoDayBrowseView({
     }
   };
 
+  const used = maxPerAttendee - remainingBudget;
+
   return (
-    <div className="participation-content demo-browse">
-      <ParticipationHeader
-        title={event.name}
-        description={
-          event.description ||
-          "Meet the projects and share a little appreciation."
-        }
-        onBack={onBack}
-        aside={
-          <div className="demo-budget">
-            <HeartIcon />
-            <div>
-              <strong>{remainingBudget}</strong>
-              <span>Love Taps left</span>
-            </div>
-            <p>
-              Up to {maxPerTeam} per project.
-              <br />
-              {maxPerAttendee} to share across the event.
-            </p>
-          </div>
-        }
-      />
+    <div className="dd-workspace">
+      <div className="dd-topline">
+        <button className="dd-back" onClick={onBack}>
+          <DirectionIcon direction="left" /> All events
+        </button>
+      </div>
+
+      <header className="dd-masthead">
+        <DemoDayMastheadArt />
+        <div className="dd-masthead-copy">
+          <p className="dd-eyebrow">
+            <span
+              className={`dd-status-dot${live ? " dd-status-dot--live" : ""}`}
+              aria-hidden="true"
+            />
+            {votingLabel(event.status)}
+          </p>
+          <h1>{event.name}</h1>
+          <p className="dd-masthead-description">
+            {event.description ||
+              "Meet the projects and show the teams what you love."}
+          </p>
+          <p className="dd-when">{formatEventWhen(event.startDate, event.endDate)}</p>
+        </div>
+
+        <section className="dd-allowance" aria-label="Your Love Taps">
+          {signedOut ? (
+            <>
+              <HeartIcon />
+              <h2>Send Love Taps</h2>
+              <p>
+                Sign in with Google to vote. You get {maxPerAttendee} to share,
+                up to {maxPerTeam} per project.
+              </p>
+              <button className="dd-allowance-signin" onClick={requestSignIn}>
+                Sign in to vote <DirectionIcon />
+              </button>
+            </>
+          ) : (
+            <>
+              <p className="dd-allowance-count">
+                <strong>{remainingBudget}</strong>
+                <span>Love Taps left</span>
+              </p>
+              <div className="dd-allowance-meter" aria-hidden="true">
+                <span
+                  style={{
+                    width: `${maxPerAttendee > 0 ? (remainingBudget / maxPerAttendee) * 100 : 0}%`,
+                  }}
+                />
+              </div>
+              <p className="dd-allowance-rules">
+                Up to {maxPerTeam} per project. {maxPerAttendee} to share across
+                the event.
+              </p>
+              {used > 0 && (
+                <p className="dd-allowance-used">
+                  {used} sent to {tappedProjects} project
+                  {tappedProjects === 1 ? "" : "s"}
+                </p>
+              )}
+            </>
+          )}
+        </section>
+      </header>
+
       {!live && (
-        <p className="participation-notice">
+        <p className="dd-closed-notice">
           {event.status === "past"
-            ? "This event has ended. You can still explore the projects."
-            : "Appreciations open once the event is live."}
+            ? "Voting has closed. You can still explore every project."
+            : "Love Taps open when the event starts. Browse the projects now and come back during the showcase."}
         </p>
       )}
-      <div className="demo-toolbar">
-        <label className="participation-search">
+
+      <div className="dd-toolbar">
+        <label className="dd-search">
           <span>Find a project</span>
           <input
+            type="search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search projects by name or description..."
           />
         </label>
-        {courses.length > 0 && (
-          <div
-            className="demo-courses"
-            role="group"
-            aria-label="Filter by course"
-          >
-            <button aria-pressed={!course} onClick={() => setCourse(null)}>
-              All Courses
-            </button>
-            {courses.map((code) => (
-              <button
-                key={code}
-                aria-pressed={course === code}
-                onClick={() => setCourse(course === code ? null : code)}
-              >
-                {code}
+        <div className="dd-filters">
+          {courses.length > 0 && (
+            <div className="dd-chips" role="group" aria-label="Filter by course">
+              <button aria-pressed={!course} onClick={() => setCourse(null)}>
+                All Courses
               </button>
-            ))}
-          </div>
-        )}
+              {courses.map((code) => (
+                <button
+                  key={code}
+                  aria-pressed={course === code}
+                  onClick={() => setCourse(course === code ? null : code)}
+                >
+                  {code}
+                </button>
+              ))}
+            </div>
+          )}
+          {tappedProjects > 0 && (
+            <button
+              className="dd-mine-toggle"
+              aria-pressed={showOnlyMine}
+              onClick={() => setOnlyMine(!showOnlyMine)}
+            >
+              <HeartIcon /> Your picks · {tappedProjects}
+            </button>
+          )}
+        </div>
       </div>
-      <div className="participation-section-title">
-        <h2>Explore the projects</h2>
+
+      <div className="dd-results-heading">
+        <h2>Projects</h2>
         <span>
           {filteredTeams.length} project{filteredTeams.length === 1 ? "" : "s"}
           {course ? ` in ${course}` : ""}
         </span>
       </div>
-      <p className="demo-live-notice" role="status">
-        {notice || "Found something you love? Send the team a Love Tap."}
+      <p className="dd-live-notice" role="status">
+        {notice}
       </p>
+
       {filteredTeams.length === 0 ? (
-        <div className="participation-empty">
-          <h3>No Projects Found</h3>
+        <div className="dd-empty">
+          <h3>No projects match</h3>
           <p>Try another search or course.</p>
         </div>
       ) : (
-        <div className="demo-project-grid">
+        <ul className="dd-grid">
           {filteredTeams.map((team) => {
-            const count = Math.max(
-              counts.get(team._id) ?? 0,
-              confirmedCounts[team._id] ?? 0,
-            );
+            const count = countFor(team._id);
             const blocked =
               !live ||
-              (!attendeeId && appreciation.isAuthenticated !== false) ||
+              (!attendeeId && !signedOut) ||
               count >= maxPerTeam ||
               remainingBudget <= 0 ||
               !!pendingTeam ||
               appreciation.isLoading;
+            const pitch = projectPitch(team.description);
+            const projectPath = `/event/${eventId}/team/${team._id}`;
             return (
-              <article className="demo-project" key={team._id}>
-                <div className="demo-project-art">
+              <li
+                className={`dd-card${count > 0 ? " dd-card--tapped" : ""}`}
+                key={team._id}
+              >
+                <div className="dd-card-art">
                   <ProjectArt index={visibleTeams.indexOf(team)} />
                   {team.courseCode && <span>{team.courseCode}</span>}
                 </div>
-                <div className="demo-project-content">
+                <div className="dd-card-body">
                   <h3>
                     {preview ? (
                       team.name
                     ) : (
-                      <Link to={`/event/${eventId}/team/${team._id}`}>
-                        {team.name}
-                      </Link>
+                      <Link to={projectPath}>{team.name}</Link>
                     )}
                   </h3>
-                  <ProjectDescription description={team.description} projectName={team.name} />
-                  <details className="demo-project-details">
-                    <summary>Project details</summary>
-                    {team.members?.length ? (
-                      <p>{team.members.join(" · ")}</p>
-                    ) : (
-                      <p>Team members have not been listed.</p>
-                    )}
-                    {!preview && (
-                      <Link to={`/event/${eventId}/team/${team._id}`}>
-                        Open project page <DirectionIcon />
-                      </Link>
-                    )}
-                  </details>
-                  <div className="demo-project-actions">
-                    <span>
-                      {count} / {maxPerTeam} sent
-                    </span>
+                  {pitch && <p className="dd-card-pitch">{pitch}</p>}
+                  {team.members?.length ? (
+                    <p className="dd-card-team">{team.members.join(" · ")}</p>
+                  ) : null}
+                  {!preview && (
+                    <Link
+                      className="dd-card-more"
+                      to={projectPath}
+                      aria-label={`Open ${team.name}`}
+                    >
+                      Full project <DirectionIcon />
+                    </Link>
+                  )}
+                  <div className="dd-card-spacer" />
+                  <div className="dd-card-actions">
+                    <div className="dd-card-sent">
+                      <span>
+                        {count} / {maxPerTeam} sent
+                      </span>
+                      <span className="dd-card-meter" aria-hidden="true">
+                        <span
+                          style={{
+                            width: `${maxPerTeam > 0 ? (count / maxPerTeam) * 100 : 0}%`,
+                          }}
+                        />
+                      </span>
+                    </div>
                     <button
-                      className="demo-love-tap"
+                      className="dd-love-tap"
                       onClick={() => void appreciateTeam(team)}
                       disabled={blocked}
                       aria-label={`Send Love Tap to ${team.name}`}
@@ -317,7 +410,7 @@ export function DemoDayBrowseView({
                       <HeartIcon />
                       {pendingTeam === team._id
                         ? "Sending..."
-                        : appreciation.isAuthenticated === false
+                        : signedOut
                           ? "Sign in to vote"
                           : !live
                             ? "Voting closed"
@@ -329,16 +422,35 @@ export function DemoDayBrowseView({
                     </button>
                   </div>
                 </div>
-              </article>
+              </li>
             );
           })}
+        </ul>
+      )}
+
+      {!signedOut && live && (
+        <div className="dd-mobile-allowance">
+          <HeartIcon />
+          <strong>{remainingBudget}</strong> Love Taps left
+          <span>Up to {maxPerTeam} per project</span>
         </div>
       )}
-      <div className="demo-mobile-budget">
-        <HeartIcon />
-        <strong>{remainingBudget}</strong> Love Taps left{" "}
-        <span>Up to {maxPerTeam} per project</span>
-      </div>
     </div>
+  );
+}
+
+/** The Demo Day series shapes from the homepage card, kept decorative. */
+function DemoDayMastheadArt() {
+  return (
+    <svg
+      className="dd-masthead-art"
+      viewBox="0 0 400 300"
+      preserveAspectRatio="xMaxYMax slice"
+      aria-hidden="true"
+    >
+      <circle cx="400" cy="330" r="190" fill="var(--dd-coral)" />
+      <circle cx="250" cy="70" r="44" fill="var(--dd-periwinkle)" />
+      <circle cx="350" cy="96" r="16" fill="var(--dd-butter)" />
+    </svg>
   );
 }

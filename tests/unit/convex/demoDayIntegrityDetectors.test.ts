@@ -110,3 +110,33 @@ describe("burst windows", () => {
     expect(buildFindingDrafts(rows)).toHaveLength(0);
   });
 });
+
+describe("shared browser detector", () => {
+  it("keeps the browser's first account and reports the others, rejected rows included", () => {
+    const owner = session("v1", 0, 5, { attendeeId: "browser-1" });
+    const second = session("v2", 20 * MINUTE, 5, { attendeeId: "browser-1" });
+    const blocked = heart({
+      voterUserId: "v2",
+      attendeeId: "browser-1",
+      timestamp: 21 * MINUTE,
+      reviewStatus: "rejected",
+      riskReasons: ["shared_browser_over_limit"],
+    });
+    const [draft] = draftsOfType([...owner, ...second, blocked], "shared_browser");
+
+    expect(draft).toBeDefined();
+    const affected = new Set(draft.affectedAppreciationIds);
+    expect(owner.some((row) => affected.has(row._id))).toBe(false);
+    expect([...second, blocked].every((row) => affected.has(row._id))).toBe(true);
+    expect(draft.summary).toContain("1 vote was over one person's allowance");
+  });
+
+  it("ignores separate browsers and one account across browsers", () => {
+    const rows = [
+      ...session("v1", 0, 5, { attendeeId: "browser-1" }),
+      ...session("v2", 0, 5, { attendeeId: "browser-2" }),
+      ...session("v1", MINUTE, 5, { attendeeId: "browser-3" }),
+    ];
+    expect(draftsOfType(rows, "shared_browser")).toHaveLength(0);
+  });
+});

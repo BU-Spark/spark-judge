@@ -75,7 +75,8 @@ type FindingType =
   | "pass_metadata_change"
   | "captcha_failures"
   | "identity_cycling"
-  | "ip_rotation";
+  | "ip_rotation"
+  | "shared_browser";
 
 type RiskAssessment = {
   score: number;
@@ -467,6 +468,20 @@ export const evaluateAppreciationRequest = internalMutation({
       addRisk(assessment, 40, "many_accounts_one_device");
     }
 
+    // A second account in the same browser storage is a stronger signal than
+    // a shared fingerprint, which identical phones produce. Ask again for a
+    // CAPTCHA; the write itself enforces the browser's allowance.
+    const browserVoter = await ctx.db
+      .query("appreciations")
+      .withIndex("by_event_and_attendee", (q) =>
+        q.eq("eventId", args.eventId).eq("attendeeId", args.attendeeId),
+      )
+      .filter((q) => q.neq(q.field("voterUserId"), args.voterUserId))
+      .first();
+    if (browserVoter) {
+      addRisk(assessment, RECHECK_RISK_SCORE, "shared_browser_accounts");
+    }
+
     const captchaConfigured =
       event.captchaEnabled === true || event.venueLocationEnabled === true;
     const needsCaptcha =
@@ -787,8 +802,61 @@ function buildIdentityCycleDrafts(
   return drafts;
 }
 
+/**
+ * Several accounts voting from one browser's storage. The account that voted
+ * first is treated as the browser's owner; the rest are affected, including
+ * votes already rejected at write time for going past the browser's
+ * allowance, so an organizer who restores the finding restores those too.
+ */
+export function buildSharedBrowserDrafts(
+  appreciations: Doc<"appreciations">[],
+): FindingDraft[] {
+  const drafts: FindingDraft[] = [];
+  for (const [attendeeId, rows] of groupRows(
+    appreciations.filter((row) => row.voterUserId !== undefined),
+    (row) => row.attendeeId,
+  )) {
+    const firstVoteByVoter = new Map<string, number>();
+    for (const row of rows) {
+      const voter = voterKey(row);
+      firstVoteByVoter.set(
+        voter,
+        Math.min(firstVoteByVoter.get(voter) ?? Infinity, row.timestamp),
+      );
+    }
+    if (firstVoteByVoter.size < 2) continue;
+    const owner = [...firstVoteByVoter.entries()].sort(
+      (a, b) => a[1] - b[1],
+    )[0][0];
+    const followUps = rows.filter((row) => voterKey(row) !== owner);
+    const accounts = firstVoteByVoter.size;
+    const blocked = followUps.filter((row) =>
+      (row.riskReasons ?? []).includes("shared_browser_over_limit"),
+    ).length;
+    const score = accounts >= 3 ? 88 : 72;
+    drafts.push(
+      makeFinding(
+        "shared_browser",
+        attendeeId,
+        getSeverity(score),
+        score,
+        ["several_accounts_one_browser"],
+        followUps,
+        `${accounts} Google accounts voted from one browser.${
+          blocked > 0
+            ? ` ${blocked} vote${blocked === 1 ? " was" : "s were"} over one person's allowance and not counted.`
+            : ""
+        }`,
+      ),
+    );
+  }
+  return drafts;
+}
+
 export function buildFindingDrafts(appreciations: Doc<"appreciations">[]) {
   const drafts: FindingDraft[] = [];
+  // Built from every row: rejected over-limit votes belong in the finding.
+  drafts.push(...buildSharedBrowserDrafts(appreciations));
   const activeAppreciations = appreciations.filter(
     (appreciation) => (appreciation.reviewStatus ?? "accepted") !== "rejected",
   );

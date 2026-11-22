@@ -138,3 +138,42 @@ describe("appreciations business logic", () => {
     });
   });
 });
+
+describe("shared browser allowance", () => {
+  const limits = { maxPerTeam: 10, maxPerAttendee: 100 };
+  const rows = (voter: string, team: string, count: number, reviewStatus?: "rejected") =>
+    Array.from({ length: count }, () => ({ voterUserId: voter, teamId: team, reviewStatus }));
+
+  it("leaves a browser with one account alone", async () => {
+    const { assessSharedBrowser } = await import("../../../convex/appreciations");
+    expect(assessSharedBrowser(rows("v1", "t1", 9), "v1", "t1", limits)).toEqual({
+      kind: "single_account",
+    });
+  });
+
+  it("flags a second account while the browser is under one person's allowance", async () => {
+    const { assessSharedBrowser } = await import("../../../convex/appreciations");
+    expect(assessSharedBrowser(rows("v1", "t1", 4), "v2", "t1", limits)).toEqual({
+      kind: "shared",
+      otherAccounts: 1,
+    });
+  });
+
+  it("stops counting once the browser has given one project the per-person maximum", async () => {
+    const { assessSharedBrowser } = await import("../../../convex/appreciations");
+    const browser = [...rows("v1", "t1", 6), ...rows("v2", "t1", 4)];
+    expect(assessSharedBrowser(browser, "v3", "t1", limits).kind).toBe("over_limit");
+    expect(assessSharedBrowser(browser, "v3", "t2", limits).kind).toBe("shared");
+  });
+
+  it("applies the total budget across accounts and ignores already-rejected votes", async () => {
+    const { assessSharedBrowser } = await import("../../../convex/appreciations");
+    const spread = Array.from({ length: 100 }, (_, i) => ({
+      voterUserId: i < 50 ? "v1" : "v2",
+      teamId: `t${i % 20}`,
+    }));
+    expect(assessSharedBrowser(spread, "v2", "t99", limits).kind).toBe("over_limit");
+    const withRejected = [...rows("v1", "t1", 5), ...rows("v2", "t1", 20, "rejected")];
+    expect(assessSharedBrowser(withRejected, "v2", "t1", limits).kind).toBe("shared");
+  });
+});

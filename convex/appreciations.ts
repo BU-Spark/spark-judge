@@ -43,6 +43,51 @@ export function getAppreciationVoterKey(appreciation: {
   return appreciation.voterUserId ?? `legacy:${appreciation.attendeeId}`;
 }
 
+/** Browser rows read per vote; a few accounts' full budgets fit easily. */
+export const SHARED_BROWSER_SCAN_LIMIT = 1000;
+
+export type SharedBrowserVerdict =
+  | { kind: "single_account" }
+  | { kind: "shared"; otherAccounts: number }
+  | { kind: "over_limit"; otherAccounts: number };
+
+/**
+ * One browser gets one person's allowance, however many Google accounts take
+ * turns on it. The attendee ID is stored in the browser and survives signing
+ * out, so accounts that share it almost certainly share a person. Unlike a
+ * fingerprint it does not collide between identical phones.
+ *
+ * Votes from a second account are flagged. Past the per-project or total
+ * allowance for the browser, they are rejected. Rejected votes still count
+ * against the voter's own budget, so the voter sees nothing unusual.
+ */
+export function assessSharedBrowser(
+  browserRows: Array<{
+    voterUserId?: string;
+    teamId: string;
+    reviewStatus?: "accepted" | "flagged" | "rejected";
+  }>,
+  voterUserId: string,
+  teamId: string,
+  limits: { maxPerTeam: number; maxPerAttendee: number },
+): SharedBrowserVerdict {
+  const otherAccounts = new Set(
+    browserRows
+      .map((row) => row.voterUserId)
+      .filter((voter) => voter !== undefined && voter !== voterUserId),
+  ).size;
+  if (otherAccounts === 0) return { kind: "single_account" };
+
+  const counted = browserRows.filter(
+    (row) => (row.reviewStatus ?? "accepted") !== "rejected",
+  );
+  const forTeam = counted.filter((row) => row.teamId === teamId).length;
+  if (forTeam >= limits.maxPerTeam || counted.length >= limits.maxPerAttendee) {
+    return { kind: "over_limit", otherAccounts };
+  }
+  return { kind: "shared", otherAccounts };
+}
+
 /**
  * Get appreciation counts for all teams in a Demo Day event.
  * Returns total counts per team plus the attendee's own counts if attendeeId provided.
@@ -485,11 +530,39 @@ export const createAppreciationInternal = internalMutation({
       args.ipAddress !== "unknown" &&
       recentIpAppreciations.length >= IP_RATE_LIMIT_MAX;
     const requestedStatus = args.reviewStatus ?? "accepted";
-    const reviewStatus =
+    let reviewStatus: "accepted" | "flagged" | "rejected" =
       overIpLimit && requestedStatus === "accepted" ? "flagged" : requestedStatus;
-    const riskReasons = overIpLimit
-      ? [...(args.riskReasons ?? []).filter((reason) => reason !== "ip_rate_limit"), "ip_rate_limit"]
-      : args.riskReasons;
+    const reasons = new Set(args.riskReasons ?? []);
+    if (overIpLimit) reasons.add("ip_rate_limit");
+
+    // 5b. Several accounts on one browser share one person's allowance.
+    // Checked here, in the same transaction as the insert, so concurrent
+    // votes cannot both slip under the browser limit.
+    const browserRows = await ctx.db
+      .query("appreciations")
+      .withIndex("by_event_and_attendee", (q) =>
+        q.eq("eventId", args.eventId).eq("attendeeId", args.attendeeId),
+      )
+      .take(SHARED_BROWSER_SCAN_LIMIT);
+    const browser = assessSharedBrowser(
+      browserRows,
+      args.voterUserId,
+      args.teamId,
+      { maxPerTeam, maxPerAttendee },
+    );
+    if (browser.kind === "over_limit") {
+      reviewStatus = "rejected";
+      reasons.add("shared_browser_over_limit");
+    } else if (browser.kind === "shared") {
+      if (reviewStatus === "accepted") reviewStatus = "flagged";
+      reasons.add("shared_browser_accounts");
+    }
+    const riskReasons =
+      reasons.size > 0 || args.riskReasons ? Array.from(reasons) : undefined;
+    const riskScore =
+      browser.kind === "single_account"
+        ? args.riskScore
+        : Math.max(args.riskScore ?? 0, browser.kind === "over_limit" ? 90 : 70);
 
     // 6. Insert the appreciation
     const appreciationId = await ctx.db.insert("appreciations", {
@@ -503,7 +576,7 @@ export const createAppreciationInternal = internalMutation({
       timestamp: now,
       captchaPassId: args.captchaPassId,
       reviewStatus,
-      riskScore: args.riskScore,
+      riskScore,
       riskReasons,
     });
 

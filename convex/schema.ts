@@ -40,6 +40,7 @@ const INTEGRITY_FINDING_TYPE_VALIDATOR = v.union(
   v.literal("captcha_failures"),
   v.literal("identity_cycling"),
   v.literal("ip_rotation"),
+  v.literal("shared_browser"),
 );
 
 // Extend auth tables to add isAdmin field to users
@@ -288,7 +289,10 @@ const applicationTables = {
       "eventId",
       "fingerprintKey",
       "timestamp",
-    ]),
+    ])
+    // The attendee ID lives in browser storage and survives switching Google
+    // accounts, so several voters on one ID means one browser.
+    .index("by_event_and_attendee", ["eventId", "attendeeId"]),
 
   demoDayCaptchaPasses: defineTable({
     eventId: v.id("events"),

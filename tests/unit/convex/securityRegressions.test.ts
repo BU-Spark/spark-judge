@@ -31,6 +31,7 @@ vi.mock("../../../convex/auth", () => ({ auth: { addHttpRoutes: vi.fn() } }));
 function queryResult(rows: any[] = []) {
   const result = {
     withIndex: () => result,
+    filter: () => result,
     order: () => result,
     first: async () => rows[0] ?? null,
     collect: async () => rows,
@@ -233,7 +234,8 @@ describe("Demo Day shared-network limit", () => {
         .fn()
         .mockReturnValueOnce(queryResult([]))
         .mockReturnValueOnce(queryResult([]))
-        .mockReturnValueOnce(queryResult(ipRows)),
+        .mockReturnValueOnce(queryResult(ipRows))
+        .mockReturnValueOnce(queryResult([])),
       insert: vi.fn(async () => "appreciation"),
       patch: vi.fn(),
     };
@@ -254,7 +256,11 @@ describe("Demo Day shared-network limit", () => {
 });
 
 describe("Demo Day shared devices", () => {
-  function evaluateWithDeviceVoters(otherVoters: number, captchaEnabled = true) {
+  function evaluateWithDeviceVoters(
+    otherVoters: number,
+    captchaEnabled = true,
+    otherBrowserVoter: unknown = null,
+  ) {
     const deviceRows = Array.from({ length: otherVoters }, (_, index) => ({
       voterUserId: `other-${index}`,
       timestamp: Date.now(),
@@ -271,7 +277,8 @@ describe("Demo Day shared devices", () => {
         )
         .mockReturnValueOnce(queryResult([]))
         .mockReturnValueOnce(queryResult([]))
-        .mockReturnValueOnce(queryResult(deviceRows)),
+        .mockReturnValueOnce(queryResult(deviceRows))
+        .mockReturnValueOnce(queryResult(otherBrowserVoter ? [otherBrowserVoter] : [])),
       insert: vi.fn(),
       patch: vi.fn(),
     };
@@ -293,6 +300,72 @@ describe("Demo Day shared devices", () => {
     const result = await evaluateWithDeviceVoters(5, false);
     expect(result).toMatchObject({ allowed: true, reviewStatus: "flagged" });
     expect(result.riskReasons).toContain("many_accounts_one_device");
+  });
+
+  it("requires a fresh CAPTCHA once another account voted from this browser", async () => {
+    const result = await evaluateWithDeviceVoters(0, true, { voterUserId: "other" });
+    expect(result).toMatchObject({ allowed: false, requiresCaptcha: true });
+    expect(result.riskReasons).toContain("shared_browser_accounts");
+  });
+});
+
+describe("Demo Day shared browsers", () => {
+  function voteFromBrowser(browserRows: unknown[]) {
+    const team = { _id: "team", eventId: "event", hidden: false, rawScore: 0, cleanScore: 0 };
+    const db = {
+      get: vi.fn(async (id: string) => (id === "event" ? activeEvent() : team)),
+      // Own per-team and total budgets empty, quiet IP, then the browser rows.
+      query: vi
+        .fn()
+        .mockReturnValueOnce(queryResult([]))
+        .mockReturnValueOnce(queryResult([]))
+        .mockReturnValueOnce(queryResult([]))
+        .mockReturnValueOnce(queryResult(browserRows)),
+      insert: vi.fn(async () => "appreciation"),
+      patch: vi.fn(),
+    };
+    return {
+      db,
+      result: (createAppreciationInternal as any)._handler({ db }, {
+        ...baseIntegrityArgs,
+        teamId: "team",
+        reviewStatus: "accepted",
+      }),
+    };
+  }
+
+  it("flags a second account's vote but still counts it", async () => {
+    const { db, result } = voteFromBrowser([{ voterUserId: "other", teamId: "team" }]);
+    expect((await result).success).toBe(true);
+    expect(db.insert).toHaveBeenCalledWith(
+      "appreciations",
+      expect.objectContaining({
+        reviewStatus: "flagged",
+        riskReasons: ["shared_browser_accounts"],
+      }),
+    );
+    expect(db.patch).toHaveBeenCalledWith(
+      "team",
+      expect.objectContaining({ rawScore: 1, cleanScore: 1 }),
+    );
+  });
+
+  it("records but does not count votes past one person's allowance for the browser", async () => {
+    const full = Array.from({ length: 10 }, () => ({ voterUserId: "other", teamId: "team" }));
+    const { db, result } = voteFromBrowser(full);
+    // The voter sees an ordinary success so the limit cannot be probed.
+    expect((await result).success).toBe(true);
+    expect(db.insert).toHaveBeenCalledWith(
+      "appreciations",
+      expect.objectContaining({
+        reviewStatus: "rejected",
+        riskReasons: ["shared_browser_over_limit"],
+      }),
+    );
+    expect(db.patch).toHaveBeenCalledWith(
+      "team",
+      expect.objectContaining({ rawScore: 1, cleanScore: 0 }),
+    );
   });
 });
 

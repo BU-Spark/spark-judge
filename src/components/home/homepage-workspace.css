@@ -1430,3 +1430,128 @@
   font-size: 12px;
   font-weight: 500;
 }
+
+/* Released winners. On the focal card they replace the countdown once an event wraps; in the archive a
+   past event summarizes its top award and expands to the full list. */
+.hp-event-card-results {
+  margin-top: 24px;
+}
+.hp-event-card-headline {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+}
+.hp-event-card-headline-award {
+  color: var(--ec-soft);
+  font-size: 15px;
+  font-weight: 500;
+}
+.hp-workspace .hp-event-card-headline-team {
+  color: var(--ec-fg);
+  font-size: clamp(32px, 4vw, 48px);
+  font-weight: 600;
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.hp-event-card-winners {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
+  gap: 14px 28px;
+  max-width: 720px;
+  margin: 20px 0 0;
+  padding: 16px 0 0;
+  border-top: 1px solid var(--ec-line);
+  list-style: none;
+}
+.hp-event-card-winners li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.hp-event-card-winners li > span {
+  color: var(--ec-soft);
+  font-size: 13px;
+}
+.hp-workspace .hp-event-card-winners a {
+  color: var(--ec-fg);
+  font-size: 16px;
+  font-weight: 500;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.hp-event-card-winners .hp-event-card-winners-more {
+  justify-content: end;
+  color: var(--ec-soft);
+  font-size: 14px;
+}
+.hp-workspace :is(.hp-event-card-headline-team, .hp-event-card-winners a):hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.hp-archive .hp-event-name > .hp-past-event-winner {
+  margin-top: 6px;
+  color: var(--hp-ink);
+  font-size: 13px;
+}
+.hp-past-event summary > svg {
+  flex-shrink: 0;
+  margin-top: 4px;
+  margin-left: auto;
+}
+.hp-past-event[open] > summary > svg {
+  rotate: 180deg;
+}
+.hp-past-event summary:hover .hp-event-title {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.hp-archive-column:first-child > .hp-past-event:first-child {
+  border-top: 0;
+}
+@media (min-width: 761px) {
+  .hp-archive-column > .hp-past-event:first-child {
+    border-top: 0;
+  }
+}
+.hp-past-event-results {
+  padding: 0 0 20px 108px;
+}
+.hp-past-event-results ul {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+.hp-past-event-results li {
+  display: grid;
+  grid-template-columns: minmax(0, 200px) minmax(0, 1fr);
+  gap: 16px;
+  font-size: 14px;
+}
+.hp-past-event-results li > span {
+  color: var(--hp-muted);
+}
+.hp-past-event-results li > a {
+  color: var(--hp-ink);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.hp-past-event-results li > a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (max-width: 760px) {
+  .hp-past-event-results {
+    padding-left: 96px;
+  }
+  .hp-past-event-results li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}

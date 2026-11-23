@@ -28,6 +28,7 @@ import {
 } from "./eventModes";
 import { insertInitialPrizes, PRIZE_INPUT_VALIDATOR } from "./prizes";
 import { EVENT_MODE_VALIDATOR } from "./validators";
+import { getPublishedWinners } from "./resultPublication";
 import { getOwnTeamPredicate } from "./teamMembership";
 
 async function invalidateJudgeCodeState(
@@ -147,6 +148,7 @@ export const listEvents = query({
           userRole,
           judgeProgress,
           hasRankedVote: rankedVoteEventIds.has(event._id),
+          winners: await getPublishedWinners(ctx, event, teams),
           requiresJudgeCode:
             mode === "hackathon" && status === "active",
         };

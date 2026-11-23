@@ -3,6 +3,7 @@ import { ProjectDescription } from "../ui/ProjectDescription";
 import { getEventDisplayLabel, getEventMode } from "../../lib/eventModes";
 import type { HomepageEvent } from "../../lib/homepagePhase";
 import { formatDateRangeSimple } from "../../lib/utils";
+import type { PublishedWinner } from "../../lib/publishedWinners";
 
 type Phase = "pre" | "live" | "post";
 export type StageEvent = HomepageEvent & {
@@ -16,6 +17,7 @@ export type StageEvent = HomepageEvent & {
   tracks?: string[];
   courseCodes?: string[];
   categories?: Array<string | { name: string; weight?: number }>;
+  winners?: PublishedWinner[];
 };
 export type StageProject = {
   _id: string;

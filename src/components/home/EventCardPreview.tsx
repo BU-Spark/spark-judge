@@ -38,6 +38,19 @@ function sampleEvent(phase: FocalHomepage["phase"], now: number, name: string) {
   };
 }
 
+/** Winner names from DS+X 2026, so long award names and the overflow line are exercised. */
+const SAMPLE_WINNERS = [
+  ["Top Overall", "EMBR"],
+  ["Art & Design #1", "Art Laboratory"],
+  ["Health&BioTech #1", "EMBR"],
+  ["College Hack #1", "6degrees"],
+  ["Best First-Time Hacker", "Flowcast"],
+  ["Best Use of Lovable", "6degrees"],
+  ["Best Use of BU Libraries Resources", "Hound Around"],
+  ["Art & Design #2", "Critroom"],
+  ["Health&BioTech #2", "Threshold"],
+].map(([award, teamName], index) => ({ award, teamName, teamId: `preview-team-${index}` }));
+
 /** The 2026–27 schedule. Spring Demo Day has no date yet, and each Demo Day runs two votes at once. */
 function upcomingSamples(): StageEvent[] {
   const at = (iso: string, hours: number) => {
@@ -125,7 +138,13 @@ export function EventCardPreview() {
       </div>
       <main>
         <section className="hp-live-event--card">
-          <EventCard event={sampleEvent(phase, now, series.name)} phase={phase} now={now} artVariant={variant} />
+          <EventCard
+            event={sampleEvent(phase, now, series.name)}
+            phase={phase}
+            now={now}
+            artVariant={variant}
+            winners={params.get("winners") === "none" ? [] : SAMPLE_WINNERS}
+          />
         </section>
         <section className="hp-directory" aria-label="Upcoming event cards">
           <div className="hp-directory-heading">

@@ -1,5 +1,5 @@
 import { eventWebsites } from "../../lib/eventWebsites";
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { CodeAndTellVoteTest } from "@/devRoutes";
 import { useQuery } from "convex/react";
 import { Link } from "react-router-dom";
@@ -19,6 +19,7 @@ import {
 } from "../../lib/homepagePhase";
 import { stageAction, type StageEvent } from "./EventStage";
 import { upcomingItems, type UpcomingItem } from "../../lib/upcomingEvents";
+import { winnerAwardLabel, winnerSummary } from "../../lib/publishedWinners";
 import "./homepage-workspace.css";
 
 const UPCOMING_CARDS = 4;
@@ -111,6 +112,7 @@ export function Homepage({ voteTest = false }: { voteTest?: boolean }) {
                 phase={focal.phase}
                 now={now}
                 liveAction={stageAction(focal.event, focal.phase)}
+                winners={focal.event.winners}
                 artVariant={eventArtVariant(event._id, artSequence)}
               />
             )
@@ -195,10 +197,13 @@ function EventRowContent({
   event,
   title = event.mode === "code_and_tell" ? CODE_AND_TELL_TITLE : event.name,
   subtitle = event.mode === "code_and_tell" ? CODE_AND_TELL_SUBTITLE : getEventDisplayLabel(event.mode),
+  children,
 }: {
   event: StageEvent;
   title?: string;
   subtitle?: string;
+  /** Extra lines under the subtitle. */
+  children?: ReactNode;
 }) {
   return (
     <>
@@ -206,16 +211,50 @@ function EventRowContent({
       <span className="hp-event-name">
         <span className="hp-event-title">{title}</span>
         <span>{subtitle}</span>
+        {children}
       </span>
     </>
   );
 }
 
+/** A past event. With released winners it summarizes the top award and expands to the full list. */
 function EventRow({ event }: { event: StageEvent }) {
+  const winners = event.winners ?? [];
+  const summary = winnerSummary(winners);
+  const winnerLine = summary && (
+    <span className="hp-past-event-winner">
+      <span className="sr-only">Winners: </span>
+      {summary}
+    </span>
+  );
+  // One winner fits in the summary line, so there is nothing to expand.
+  if (winners.length < 2) {
+    return (
+      <div className="hp-event-row">
+        <EventRowContent event={event}>{winnerLine}</EventRowContent>
+      </div>
+    );
+  }
   return (
-    <div className="hp-event-row">
-      <EventRowContent event={event} />
-    </div>
+    <details className="hp-past-event">
+      <summary>
+        <EventRowContent event={event}>{winnerLine}</EventRowContent>
+        <DirectionIcon direction="down" />
+      </summary>
+      <div className="hp-past-event-results">
+        <ul>
+          {winners.map((winner) => (
+            <li key={`${winner.award}-${winner.teamId}`}>
+              <span>{winnerAwardLabel(winner)}</span>
+              <Link to={`/event/${event._id}/team/${winner.teamId}`}>{winner.teamName}</Link>
+            </li>
+          ))}
+        </ul>
+        <Link className="hp-event-website" to={`/event/${event._id}`}>
+          Full results <DirectionIcon />
+        </Link>
+      </div>
+    </details>
   );
 }
 

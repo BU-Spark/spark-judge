@@ -3,6 +3,7 @@ import { eventBrandClass } from "../../lib/eventBrands";
 import { eventWebsites } from "../../lib/eventWebsites";
 import { getEventDisplayLabel, getEventMode } from "../../lib/eventModes";
 import type { FocalHomepage } from "../../lib/homepagePhase";
+import { winnerAwardLabel, type PublishedWinner } from "../../lib/publishedWinners";
 import { DirectionIcon } from "../participation/ParticipationChrome";
 import { EventCardArt } from "./EventCardArt";
 
@@ -44,6 +45,8 @@ type CardEvent = {
 };
 
 const MAX_CRITERIA = 6;
+/** Winners listed under the headline winner before deferring to the results page. */
+const MAX_CARD_WINNERS = 6;
 
 const isTime = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value) && value > 0;
@@ -91,6 +94,7 @@ export function EventCard({
   now,
   artVariant,
   liveAction = "Open event",
+  winners = [],
 }: {
   event: CardEvent;
   phase: FocalHomepage["phase"];
@@ -98,6 +102,8 @@ export function EventCard({
   artVariant?: number;
   /** Label for the main button while the event is live, e.g. "Start judging" for a judge. */
   liveAction?: string;
+  /** Released winners; shown in place of the countdown once the event has wrapped. */
+  winners?: PublishedWinner[];
 }) {
   const website = eventWebsites[event.name];
   const mode = getEventMode(event.mode);
@@ -111,6 +117,7 @@ export function EventCard({
   const status = statusCopy(phase, start, end, now);
   const multiDay = start !== null && end !== null && !sameDay(start, end);
   const hasDetails = Boolean(description || tracks.length || courses.length || criteria.length);
+  const showResults = phase === "post" && winners.length > 0;
 
   return (
     <article
@@ -137,20 +144,24 @@ export function EventCard({
           )
         )}
 
-        <div className="hp-event-card-countdown">
-          <span className="hp-event-card-label">{status.lead}</span>
-          {status.target === null || status.target <= 0 ? (
-            <span className="hp-event-card-countdown-ended">{status.fallback}</span>
-          ) : (
-            <span className="hp-event-card-countdown-value">
-              {countdownParts(status.target).map((part) => (
-                <span key={part.unit} className="hp-event-card-countdown-part">
-                  <strong>{part.value}</strong> <span>{part.unit}</span>
-                </span>
-              ))}
-            </span>
-          )}
-        </div>
+        {showResults ? (
+          <CardWinners eventId={event._id} winners={winners} />
+        ) : (
+          <div className="hp-event-card-countdown">
+            <span className="hp-event-card-label">{status.lead}</span>
+            {status.target === null || status.target <= 0 ? (
+              <span className="hp-event-card-countdown-ended">{status.fallback}</span>
+            ) : (
+              <span className="hp-event-card-countdown-value">
+                {countdownParts(status.target).map((part) => (
+                  <span key={part.unit} className="hp-event-card-countdown-part">
+                    <strong>{part.value}</strong> <span>{part.unit}</span>
+                  </span>
+                ))}
+              </span>
+            )}
+          </div>
+        )}
 
         <div className="hp-event-card-schedule">
           {start !== null && end !== null && (
@@ -196,8 +207,13 @@ export function EventCard({
           </dl>
         </div>
 
-        {(website || phase === "live") && (
+        {(website || phase === "live" || showResults) && (
           <div className="hp-event-card-actions">
+            {showResults && (
+              <Link className="hp-event-card-primary" to={`/event/${event._id}`}>
+                See full results <DirectionIcon />
+              </Link>
+            )}
             {phase === "live" && (
               <Link className="hp-event-card-primary" to={`/event/${event._id}`}>
                 {liveAction} <DirectionIcon />
@@ -205,7 +221,7 @@ export function EventCard({
             )}
             {website && (
               <a
-                className={phase === "live" ? "hp-event-card-secondary" : "hp-event-card-primary"}
+                className={phase === "live" || showResults ? "hp-event-card-secondary" : "hp-event-card-primary"}
                 href={website}
               >
                 {website.startsWith("https://www.eventbrite.com/")
@@ -241,6 +257,40 @@ export function EventCard({
         </div>
       )}
     </article>
+  );
+}
+
+function CardWinners({ eventId, winners }: { eventId: string; winners: PublishedWinner[] }) {
+  const [headline, ...rest] = winners;
+  const listed = rest.slice(0, MAX_CARD_WINNERS);
+  const unlisted = rest.length - listed.length;
+  return (
+    <section className="hp-event-card-results" aria-labelledby="hp-event-card-results-title">
+      <h2 id="hp-event-card-results-title" className="hp-event-card-label">
+        Winners
+      </h2>
+      <p className="hp-event-card-headline">
+        <span className="hp-event-card-headline-award">{winnerAwardLabel(headline)}</span>
+        <Link className="hp-event-card-headline-team" to={`/event/${eventId}/team/${headline.teamId}`}>
+          {headline.teamName}
+        </Link>
+      </p>
+      {listed.length > 0 && (
+        <ul className="hp-event-card-winners">
+          {listed.map((winner) => (
+            <li key={`${winner.award}-${winner.teamId}`}>
+              <span>{winnerAwardLabel(winner)}</span>
+              <Link to={`/event/${eventId}/team/${winner.teamId}`}>{winner.teamName}</Link>
+            </li>
+          ))}
+          {unlisted > 0 && (
+            <li className="hp-event-card-winners-more">
+              And {unlisted} more {unlisted === 1 ? "award" : "awards"}
+            </li>
+          )}
+        </ul>
+      )}
+    </section>
   );
 }
 

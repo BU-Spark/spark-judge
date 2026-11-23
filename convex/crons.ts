@@ -9,6 +9,13 @@ crons.interval(
   internal.demoDayIntegrity.scanActiveDemoDayEvents,
 );
 
+// Opens and closes voting at each event's start and end times.
+crons.interval(
+  "sync scheduled event statuses",
+  { minutes: 1 },
+  internal.events.syncScheduledEventStatuses,
+);
+
 // Off-peak (early morning US Eastern). Each run continues itself in bounded
 // batches until no eligible files remain, so a backlog clears in one pass.
 crons.daily(

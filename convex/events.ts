@@ -1,5 +1,5 @@
 import { v, type ObjectType } from "convex/values";
-import { query, mutation, MutationCtx } from "./_generated/server";
+import { query, mutation, internalMutation, MutationCtx } from "./_generated/server";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import {
   appError,
@@ -508,6 +508,33 @@ export const updateEventStatus = mutation({
 
     await ctx.db.patch(args.eventId, updates);
     return null;
+  },
+});
+
+/**
+ * Keeps each event's stored status in step with its start and end times.
+ *
+ * Event pages derive "live" from the clock, but Convex only re-runs a query
+ * when the documents it read change, so a page opened before the start time
+ * would keep showing voting as closed. Writing the new status at the boundary
+ * pushes the change to every open page, which is what opens and closes Love
+ * Taps on schedule. Code & Tell events are skipped: organizers move them
+ * through phases by hand, and their legacy status doubles as a phase.
+ */
+export const syncScheduledEventStatuses = internalMutation({
+  args: {},
+  returns: v.object({ updated: v.number() }),
+  handler: async (ctx) => {
+    const events = await ctx.db.query("events").collect();
+    let updated = 0;
+    for (const event of events) {
+      if (isCodeAndTellMode(event.mode)) continue;
+      const status = computeEventStatus(event);
+      if (event.status === status) continue;
+      await ctx.db.patch(event._id, { status });
+      updated += 1;
+    }
+    return { updated };
   },
 });
 

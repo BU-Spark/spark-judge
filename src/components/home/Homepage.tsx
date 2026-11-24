@@ -111,7 +111,7 @@ export function Homepage({ voteTest = false }: { voteTest?: boolean }) {
                 event={event}
                 phase={focal.phase}
                 now={now}
-                liveAction={stageAction(focal.event, focal.phase)}
+                action={stageAction(focal.event, focal.phase)}
                 winners={focal.event.winners}
                 artVariant={eventArtVariant(event._id, artSequence)}
               />

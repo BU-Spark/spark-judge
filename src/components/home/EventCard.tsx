@@ -93,15 +93,15 @@ export function EventCard({
   phase,
   now,
   artVariant,
-  liveAction = "Open event",
+  action = "Open event",
   winners = [],
 }: {
   event: CardEvent;
   phase: FocalHomepage["phase"];
   now: number;
   artVariant?: number;
-  /** Label for the main button while the event is live, e.g. "Start judging" for a judge. */
-  liveAction?: string;
+  /** Label for the button that opens the event, e.g. "Start judging" for a judge. */
+  action?: string;
   /** Released winners; shown in place of the countdown once the event has wrapped. */
   winners?: PublishedWinner[];
 }) {
@@ -207,31 +207,17 @@ export function EventCard({
           </dl>
         </div>
 
-        {(website || phase === "live" || showResults) && (
-          <div className="hp-event-card-actions">
-            {showResults && (
-              <Link className="hp-event-card-primary" to={`/event/${event._id}`}>
-                See full results <DirectionIcon />
-              </Link>
-            )}
-            {phase === "live" && (
-              <Link className="hp-event-card-primary" to={`/event/${event._id}`}>
-                {liveAction} <DirectionIcon />
-              </Link>
-            )}
-            {website && (
-              <a
-                className={phase === "live" || showResults ? "hp-event-card-secondary" : "hp-event-card-primary"}
-                href={website}
-              >
-                {website.startsWith("https://www.eventbrite.com/")
-                  ? "Register on Eventbrite"
-                  : `Visit ${event.name} website`}{" "}
-                <DirectionIcon />
-              </a>
-            )}
-          </div>
-        )}
+        {/* Before an event, registering on its own website comes first. */}
+        <div className="hp-event-card-actions">
+          {website && phase === "pre" && <WebsiteLink website={website} name={event.name} primary />}
+          <Link
+            className={website && phase === "pre" ? "hp-event-card-secondary" : "hp-event-card-primary"}
+            to={`/event/${event._id}`}
+          >
+            {showResults ? "See full results" : action} <DirectionIcon />
+          </Link>
+          {website && phase !== "pre" && <WebsiteLink website={website} name={event.name} />}
+        </div>
       </div>
 
       {(tracks.length > 0 || courses.length > 0 || criteria.length > 0) && (
@@ -291,6 +277,15 @@ function CardWinners({ eventId, winners }: { eventId: string; winners: Published
         </ul>
       )}
     </section>
+  );
+}
+
+function WebsiteLink({ website, name, primary = false }: { website: string; name: string; primary?: boolean }) {
+  return (
+    <a className={primary ? "hp-event-card-primary" : "hp-event-card-secondary"} href={website}>
+      {website.startsWith("https://www.eventbrite.com/") ? "Register on Eventbrite" : `Visit ${name} website`}{" "}
+      <DirectionIcon />
+    </a>
   );
 }
 

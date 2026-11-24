@@ -54,7 +54,6 @@ describe("EventCard", () => {
     expect(screen.queryByText("Judged on")).not.toBeInTheDocument();
     expect(screen.queryByText("Projects")).not.toBeInTheDocument();
     expect(screen.queryByText("Time")).not.toBeInTheDocument();
-    expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 
   it("ignores an end date that is before the start and never shows a negative countdown", () => {
@@ -83,8 +82,15 @@ describe("EventCard", () => {
     expect(screen.getByRole("link", { name: /Open event/ })).toHaveAttribute("href", "/event/event1");
   });
 
-  it("uses the viewer's live action as the main button label", () => {
-    renderCard(<EventCard event={fullEvent} phase="live" now={now} liveAction="Start judging" />);
+  it("links to the event before it starts", () => {
+    renderCard(
+      <EventCard event={{ ...fullEvent, mode: "demo_day" }} phase="pre" now={now} action="Explore the event" />,
+    );
+    expect(screen.getByRole("link", { name: /Explore the event/ })).toHaveAttribute("href", "/event/event1");
+  });
+
+  it("uses the viewer's action as the main button label", () => {
+    renderCard(<EventCard event={fullEvent} phase="live" now={now} action="Start judging" />);
     expect(screen.getByRole("link", { name: /Start judging/ })).toHaveAttribute("href", "/event/event1");
     expect(screen.queryByRole("link", { name: /Open event/ })).not.toBeInTheDocument();
   });

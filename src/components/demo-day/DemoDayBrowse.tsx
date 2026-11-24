@@ -10,6 +10,7 @@ import { projectPitch } from "../../lib/projectPitch";
 import { toast } from "sonner";
 import { LoadingState } from "../ui/LoadingState";
 import { ProjectArt } from "../home/EventStage";
+import { TeamTitle } from "../ui/TeamTitle";
 import {
   ParticipationFrame,
   HeartIcon,
@@ -368,11 +369,12 @@ export function DemoDayBrowseView({
                 </div>
                 <div className="dd-card-body">
                   <h3>
-                    {preview ? (
-                      team.name
-                    ) : (
-                      <Link to={projectPath}>{team.name}</Link>
-                    )}
+                    <TeamTitle
+                      name={team.name}
+                      wrap={(project) =>
+                        preview ? project : <Link to={projectPath}>{project}</Link>
+                      }
+                    />
                   </h3>
                   {pitch && <p className="dd-card-pitch">{pitch}</p>}
                   {team.members?.length ? (

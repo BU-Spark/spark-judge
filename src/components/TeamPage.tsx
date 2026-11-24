@@ -15,6 +15,7 @@ import {
 import { toast } from "sonner";
 import { LoadingState } from "./ui/LoadingState";
 import { ErrorState } from "./ui/ErrorState";
+import { TeamTitle } from "./ui/TeamTitle";
 import { DirectionIcon, HeartIcon } from "./participation/ParticipationChrome";
 import { Link, useNavigate } from "react-router-dom";
 import { requestSignIn } from "../lib/signIn";
@@ -154,7 +155,9 @@ export function TeamPageView({
             {event.name} <span aria-hidden="true">·</span>{" "}
             {getEventDisplayLabel(event.mode)}
           </p>
-          <h1>{team.name}</h1>
+          <h1>
+            <TeamTitle name={team.name} />
+          </h1>
           {prizeEntries.length > 0 ? (
             <div className="project-prize-submissions">
               <p>Entered for</p>

@@ -270,6 +270,8 @@ export function DemoDayBrowseView({
               <p className="dd-allowance-rules">
                 Up to {maxPerTeam} per project. {maxPerAttendee} to share across
                 the event.
+                {event.venueLocationEnabled === true &&
+                  " Voting works at the venue, so your browser will ask for your location."}
               </p>
               {used > 0 && (
                 <p className="dd-allowance-used">

@@ -144,6 +144,40 @@ function coarseMeters(value: number): number {
   return Math.round(value / 25) * 25;
 }
 
+// Beyond this a reading can't place someone in or out of a building.
+const LOCATION_MAX_ACCURACY_METERS = 1000;
+// The most a reading's uncertainty can stretch the venue radius.
+const LOCATION_MAX_ACCURACY_SLACK_METERS = 300;
+
+function venueConfigured(event: Doc<"events">): boolean {
+  return (
+    typeof event.venueLatitude === "number" &&
+    typeof event.venueLongitude === "number" &&
+    typeof event.venueRadiusMeters === "number" &&
+    event.venueRadiusMeters > 0
+  );
+}
+
+/** Why a vote is refused under the venue check, or null when it may go on. */
+export function venueLocationError(
+  event: Doc<"events">,
+  status: LocationStatus | undefined,
+): string | null {
+  if (!event.venueLocationEnabled || !venueConfigured(event)) return null;
+  switch (status) {
+    case "in_range":
+      return null;
+    case "denied":
+      return "Love Taps only work at Demo Day. Allow location access for this site in your browser settings, then try again.";
+    case "inaccurate":
+      return "Your location isn't precise enough to confirm you're at Demo Day. Turn on precise location and try again.";
+    case "out_of_range":
+      return "Love Taps only work at Demo Day. You need to be at the venue to send one.";
+    default:
+      return "We couldn't get your location. Turn on location services and try again.";
+  }
+}
+
 function assessLocation(
   event: Doc<"events">,
   location:
@@ -217,15 +251,19 @@ function assessLocation(
   );
   assessment.locationDistanceMeters = coarseMeters(distance);
 
+  // Phones indoors often report 50–300 m accuracy. Count a reading as at the
+  // venue when its uncertainty circle reaches the venue, so people inside the
+  // building aren't turned away; someone across town is still out of range.
   const accuracy = location.accuracyMeters ?? Number.POSITIVE_INFINITY;
-  if (accuracy > Math.max(event.venueRadiusMeters, 150)) {
+  if (accuracy > LOCATION_MAX_ACCURACY_METERS) {
     addRisk(assessment, 20, "location_inaccurate");
     assessment.locationStatus = "inaccurate";
     assessment.locationRequiresCaptcha = true;
     return assessment;
   }
 
-  if (distance > event.venueRadiusMeters) {
+  const slack = Math.min(accuracy, LOCATION_MAX_ACCURACY_SLACK_METERS);
+  if (distance - slack > event.venueRadiusMeters) {
     addRisk(assessment, 35, "location_out_of_range");
     assessment.locationStatus = "out_of_range";
     assessment.locationRequiresCaptcha = true;
@@ -390,6 +428,20 @@ export const evaluateAppreciationRequest = internalMutation({
     }
 
     const assessment = assessLocation(event, args.location);
+    // With the venue check on, only people at the venue can vote. An
+    // unconfigured venue falls back to a CAPTCHA so a setup mistake can't
+    // shut voting off for everyone.
+    const locationError = venueLocationError(event, assessment.locationStatus);
+    if (locationError) {
+      return {
+        allowed: false,
+        requiresCaptcha: false,
+        error: locationError,
+        reviewStatus: "accepted" as const,
+        riskScore: assessment.score,
+        riskReasons: assessment.reasons,
+      };
+    }
     assessClientSignals(assessment, args.clientSignals);
 
     const existingPass = await ctx.db

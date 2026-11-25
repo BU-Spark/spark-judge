@@ -201,10 +201,12 @@ async function collectLocation(
         }
         resolve({ status: "unavailable" });
       },
+      // Votes are refused without a location at the venue, so wait long
+      // enough for an indoor fix rather than failing fast.
       {
-        enableHighAccuracy: false,
+        enableHighAccuracy: true,
         maximumAge: 2 * 60 * 1000,
-        timeout: 4000,
+        timeout: 10000,
       },
     );
   });

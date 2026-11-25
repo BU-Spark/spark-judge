@@ -13,6 +13,7 @@ vi.mock("@convex-dev/auth/server", () => ({ getAuthUserId: vi.fn() }));
 function queryResult(rows: any[] = []) {
   const result = {
     withIndex: () => result,
+    filter: () => result,
     order: () => result,
     first: async () => rows[0] ?? null,
     collect: async () => rows,
@@ -50,7 +51,8 @@ describe.skipIf(process.env.SECURITY_AUDIT_REPRO !== "1")("2026-10-21 audit repr
     } };
     const args = { eventId: "event", voterUserId: "voter", attendeeId: "browser", fingerprintKey: "fp", ipAddress: "192.0.2.1", userAgent: "audit", captchaVerified: false };
     const denied = await (evaluateAppreciationRequest as any)._handler(ctx, { ...args, location: { status: "denied" } });
-    expect(denied.requiresCaptcha).toBe(true);
+    // Denied location now refuses the vote outright rather than asking for a CAPTCHA.
+    expect(denied).toMatchObject({ allowed: false, requiresCaptcha: false });
     const forged = await (evaluateAppreciationRequest as any)._handler(ctx, {
       ...args, location: { status: "in_range", latitude: 42, longitude: -71, accuracyMeters: 1 },
       clientSignals: { webdriver: false, isLikelyMobile: true },

@@ -105,7 +105,7 @@ export function ProjectPreview() {
               count={count}
               maxPerTeam={10}
               remaining={100 - count}
-              label={count >= 10 ? "Project limit reached" : "Send a Love Tap"}
+              label={count >= 10 ? "Project limit reached" : "Send a heart"}
               disabled={count >= 10}
               onTap={() => setCount((value) => value + 1)}
             />

@@ -323,7 +323,7 @@ describe("DemoDayBrowse", () => {
       </MemoryRouter>,
     );
 
-    const appreciateButtons = screen.getAllByText("Love Tap +1");
+    const appreciateButtons = screen.getAllByText("Heart +1");
     expect(appreciateButtons.length).toBeGreaterThan(0);
   });
 
@@ -442,7 +442,7 @@ describe("DemoDayBrowse - Team Card interactions", () => {
       </MemoryRouter>,
     );
 
-    const appreciateButton = screen.getByText("Love Tap +1");
+    const appreciateButton = screen.getByText("Heart +1");
     fireEvent.click(appreciateButton);
 
     await waitFor(() => {
@@ -532,7 +532,7 @@ describe("DemoDayBrowse - Team Card interactions", () => {
     );
 
     // Should show spinner
-    const button = screen.getByRole("button", { name: /Send Love Tap/ });
+    const button = screen.getByRole("button", { name: /Send a heart/ });
     expect(button).toBeDisabled();
   });
   it("updates both budget and project count from the accepted response", async () => {
@@ -560,7 +560,7 @@ describe("DemoDayBrowse - Team Card interactions", () => {
       </MemoryRouter>,
     );
     fireEvent.click(
-      screen.getByRole("button", { name: "Send Love Tap to Test Team" }),
+      screen.getByRole("button", { name: "Send a heart to Test Team" }),
     );
     await waitFor(() =>
       expect(screen.getByText("3 / 10 sent")).toBeInTheDocument(),
@@ -594,7 +594,7 @@ describe("DemoDayBrowse - Team Card interactions", () => {
       </MemoryRouter>,
     );
     fireEvent.click(
-      screen.getByRole("button", { name: "Send Love Tap to Test Team" }),
+      screen.getByRole("button", { name: "Send a heart to Test Team" }),
     );
     await waitFor(() =>
       expect(screen.getByRole("status")).toHaveTextContent("Try again"),

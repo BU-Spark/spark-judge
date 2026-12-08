@@ -519,8 +519,8 @@ export const updateEventStatus = mutation({
  * Event pages derive "live" from the clock, but Convex only re-runs a query
  * when the documents it read change, so a page opened before the start time
  * would keep showing voting as closed. Writing the new status at the boundary
- * pushes the change to every open page, which is what opens and closes Love
- * Taps on schedule. Code & Tell events are skipped: organizers move them
+ * pushes the change to every open page, which is what opens and closes Demo
+ * Day voting on schedule. Code & Tell events are skipped: organizers move them
  * through phases by hand, and their legacy status doubles as a phase.
  */
 export const syncScheduledEventStatuses = internalMutation({

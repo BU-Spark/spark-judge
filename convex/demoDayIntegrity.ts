@@ -168,11 +168,11 @@ export function venueLocationError(
     case "in_range":
       return null;
     case "denied":
-      return "Love Taps only work at Demo Day. Allow location access for this site in your browser settings, then try again.";
+      return "Hearts only work at Demo Day. Allow location access for this site in your browser settings, then try again.";
     case "inaccurate":
       return "Your location isn't precise enough to confirm you're at Demo Day. Turn on precise location and try again.";
     case "out_of_range":
-      return "Love Taps only work at Demo Day. You need to be at the venue to send one.";
+      return "Hearts only work at Demo Day. You need to be at the venue to send one.";
     default:
       return "We couldn't get your location. Turn on location services and try again.";
   }

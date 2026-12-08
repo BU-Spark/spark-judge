@@ -200,11 +200,11 @@ export function DemoDayBrowseView({
           [team._id]: maxPerTeam - result.remainingForTeam,
         }));
         setNotice(
-          `Love Tap sent to ${team.name}. ${result.remainingTotal} left to share.`,
+          `Heart sent to ${team.name}. ${result.remainingTotal} left to share.`,
         );
       } else {
         const message =
-          result.error || "Your Love Tap could not be sent. Please try again.";
+          result.error || "Your heart could not be sent. Please try again.";
         setNotice(message);
         toast.error(message);
       }
@@ -241,11 +241,11 @@ export function DemoDayBrowseView({
           <p className="dd-when">{formatEventWhen(event.startDate, event.endDate)}</p>
         </div>
 
-        <section className="dd-allowance" aria-label="Your Love Taps">
+        <section className="dd-allowance" aria-label="Your hearts">
           {signedOut ? (
             <>
               <HeartIcon />
-              <h2>Send Love Taps</h2>
+              <h2>Send hearts</h2>
               <p>
                 Sign in with Google to vote. You get {maxPerAttendee} to share,
                 up to {maxPerTeam} per project.
@@ -258,7 +258,7 @@ export function DemoDayBrowseView({
             <>
               <p className="dd-allowance-count">
                 <strong>{remainingBudget}</strong>
-                <span>Love Taps left</span>
+                <span>hearts left</span>
               </p>
               <div className="dd-allowance-meter" aria-hidden="true">
                 <span
@@ -288,7 +288,7 @@ export function DemoDayBrowseView({
         <p className="dd-closed-notice">
           {event.status === "past"
             ? "Voting has closed. You can still explore every project."
-            : "Love Taps open when the event starts. Browse the projects now and come back during the showcase."}
+            : "Voting opens when the event starts. Browse the projects now and come back during the showcase."}
         </p>
       )}
 
@@ -409,7 +409,7 @@ export function DemoDayBrowseView({
                       className="dd-love-tap"
                       onClick={() => void appreciateTeam(team)}
                       disabled={blocked}
-                      aria-label={`Send Love Tap to ${team.name}`}
+                      aria-label={`Send a heart to ${team.name}`}
                     >
                       <HeartIcon />
                       {pendingTeam === team._id
@@ -422,7 +422,7 @@ export function DemoDayBrowseView({
                               ? "Limit reached"
                               : remainingBudget <= 0
                                 ? "None left"
-                                : "Love Tap +1"}
+                                : "Heart +1"}
                     </button>
                   </div>
                 </div>
@@ -435,7 +435,7 @@ export function DemoDayBrowseView({
       {!signedOut && live && (
         <div className="dd-mobile-allowance">
           <HeartIcon />
-          <strong>{remainingBudget}</strong> Love Taps left
+          <strong>{remainingBudget}</strong> hearts left
           <span>Up to {maxPerTeam} per project</span>
         </div>
       )}

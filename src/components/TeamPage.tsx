@@ -185,7 +185,7 @@ export function TeamPageView({
           <div className="project-appreciation-count">
             <HeartIcon />
             <strong>{appreciationCount}</strong>
-            <span>Love Taps</span>
+            <span>Hearts</span>
           </div>
         )}
       </header>
@@ -297,11 +297,11 @@ function AppreciationSection({
           count: maxPerTeam - result.remainingForTeam,
           remaining: result.remainingTotal,
         });
-        toast.success(`Love Tap sent to ${teamName}.`);
+        toast.success(`Heart sent to ${teamName}.`);
       } else {
         toast.error(
           result.error ||
-            "Your Love Tap could not be sent. Please try again.",
+            "Your heart could not be sent. Please try again.",
         );
       }
     } finally {
@@ -316,8 +316,8 @@ function AppreciationSection({
       : attendeeCount >= maxPerTeam
         ? "Project limit reached"
         : remainingBudget <= 0
-          ? "No Love Taps left"
-          : "Send a Love Tap";
+          ? "No hearts left"
+          : "Send a heart";
   return (
     <LoveTapPanel
       teamName={teamName}
@@ -334,7 +334,7 @@ function AppreciationSection({
 }
 
 /**
- * Love Tap controls for a Demo Day project. On phones the action also docks
+ * Heart controls for a Demo Day project. On phones the action also docks
  * to the bottom of the screen: people arrive here by scanning a project's QR
  * code at the booth, and the button should not sit below the description.
  */
@@ -357,7 +357,7 @@ export function LoveTapPanel({
 }) {
   return (
     <div className="project-appreciation">
-      <h2>Send a Love Tap</h2>
+      <h2>Send a heart</h2>
       <p>
         {remaining} left to share across the event. Up to {maxPerTeam} per
         project.

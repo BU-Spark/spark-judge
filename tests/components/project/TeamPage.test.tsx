@@ -187,7 +187,7 @@ describe("project pages across event formats", () => {
     });
     renderProject();
     expect(screen.getByText("12")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Send a Love Tap" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send a heart" }));
     await waitFor(() =>
       expect(
         screen.getByRole("button", { name: "Project limit reached" }),
@@ -232,12 +232,12 @@ describe("project pages across event formats", () => {
     event.mode = "demo_day";
     send.mockResolvedValue({ success: false, error: "Please try again." });
     renderProject();
-    fireEvent.click(screen.getByRole("button", { name: "Send a Love Tap" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send a heart" }));
     await waitFor(() =>
       expect(toastError).toHaveBeenCalledWith("Please try again."),
     );
     expect(
-      screen.getByRole("button", { name: "Send a Love Tap" }),
+      screen.getByRole("button", { name: "Send a heart" }),
     ).toBeEnabled();
     expect(
       screen.getByText("2 / 10 sent to this project"),

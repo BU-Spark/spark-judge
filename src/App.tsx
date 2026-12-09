@@ -11,7 +11,6 @@ import { AdminShell } from "./features/admin/shell/AdminShell";
 import { AdminHomeRoute } from "./features/admin/routes/AdminHomeRoute";
 import { AdminCreateEventRoute } from "./features/admin/routes/AdminCreateEventRoute";
 import { AdminEventRoute } from "./features/admin/routes/AdminEventRoute";
-import { AdminInsightsRoute } from "./features/admin/routes/AdminInsightsRoute";
 import { Suspense, useEffect, useLayoutEffect } from "react";
 import { syncBrowserChrome } from "./lib/browserChrome";
 import { Id } from "../convex/_generated/dataModel";
@@ -67,7 +66,7 @@ export default function App() {
           />
           <Route path="/admin" element={<AdminShell />}>
             <Route index element={<AdminHomeRoute />} />
-            <Route path="insights" element={<AdminInsightsRoute />} />
+            <Route path="insights" element={<Navigate to="/admin" replace />} />
             <Route path="events/new" element={<AdminCreateEventRoute />} />
             <Route path="events/:eventId" element={<AdminEventRoute />} />
           </Route>

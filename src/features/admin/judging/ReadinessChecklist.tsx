@@ -2,8 +2,14 @@ import type {
   ReadinessCheck,
   ReadinessFixTarget,
 } from "../../../../shared/hackathonReadiness";
+import { Badge, Button, type BadgeTone } from "../ui";
 
 const STATUS_LABEL = { pass: "Ready", warn: "Check", fail: "Blocker" } as const;
+const STATUS_TONE: Record<ReadinessCheck["status"], BadgeTone> = {
+  pass: "success",
+  warn: "warning",
+  fail: "danger",
+};
 
 export function ReadinessChecklist({
   checks,
@@ -18,7 +24,9 @@ export function ReadinessChecklist({
     <ul className="admin-readiness">
       {sorted.map((check) => (
         <li key={check.id} data-status={check.status}>
-          <span className="admin-readiness-status">{STATUS_LABEL[check.status]}</span>
+          <span className="admin-readiness-status">
+            <Badge tone={STATUS_TONE[check.status]}>{STATUS_LABEL[check.status]}</Badge>
+          </span>
           <div className="admin-readiness-body">
             <p className="admin-readiness-title">{check.title}</p>
             {check.detail && <p className="admin-readiness-detail">{check.detail}</p>}
@@ -30,13 +38,13 @@ export function ReadinessChecklist({
             )}
           </div>
           {check.fix && check.status !== "pass" && (
-            <button
-              type="button"
-              className="fi-key admin-readiness-fix"
+            <Button
+              size="sm"
+              className="admin-readiness-fix"
               onClick={() => onFix(check.fix!.target)}
             >
               {check.fix.label}
-            </button>
+            </Button>
           )}
         </li>
       ))}

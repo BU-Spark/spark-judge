@@ -1,52 +1,50 @@
 import { describe, expect, it } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
-import { useEventWorkspaceState } from "../../../src/features/admin/hooks/useEventWorkspaceState";
+import {
+  resolveWorkspaceLocation,
+  useWorkspaceLocation,
+} from "../../../src/features/admin/workspace/useWorkspaceLocation";
+
 function Workspace() {
-  const { tab, scoresView, setTab, setScoresView } = useEventWorkspaceState();
+  const { section, view, choosing, go } = useWorkspaceLocation();
   const location = useLocation();
   return (
     <>
-      <p>
-        {tab}:{scoresView}
-      </p>
+      <p>{`${section}:${view ?? "default"}:${choosing ? "choosing" : "idle"}`}</p>
       <output>{location.search}</output>
-      <button onClick={() => setTab("scores")}>Scores</button>
-      <button onClick={() => setScoresView("winners")}>Choose</button>
-      <button onClick={() => setScoresView("overview")}>Review</button>
+      <button onClick={() => go("results", { view: "rankings" })}>Rankings</button>
+      <button onClick={() => go("results", { view: "winners", choosing: true })}>Choose</button>
+      <button onClick={() => go("results", { view: "winners" })}>Review</button>
     </>
   );
 }
+
 describe("Results routes", () => {
-  it.each(["?tab=winners", "?tab=results", "?tab=scores&scoresView=winners"])(
-    "preserves %s and can return to Scores",
-    (query) => {
-      render(
-        <MemoryRouter initialEntries={[`/admin/events/e${query}`]}>
-          <Workspace />
-        </MemoryRouter>,
-      );
-      expect(
-        screen.getByText(
-          query.includes("scoresView") ? "winners:winners" : "winners:overview",
-        ),
-      ).toBeInTheDocument();
-      fireEvent.click(screen.getByRole("button", { name: "Scores" }));
-      expect(screen.getByText("scores:overview")).toBeInTheDocument();
-      expect(screen.getByRole("status").textContent).toBe("?tab=scores");
-    },
-  );
-  it("keeps selection and review within the canonical Results URL", () => {
+  it.each([
+    ["?tab=winners", "results:winners:idle"],
+    ["?tab=results", "results:default:idle"],
+    ["?tab=scores", "results:rankings:idle"],
+    ["?tab=scores&scoresView=winners", "results:winners:choosing"],
+    ["?tab=results&resultView=choose", "results:default:choosing"],
+  ])("resolves %s", (query, expected) => {
+    const resolved = resolveWorkspaceLocation(new URLSearchParams(query));
+    expect(`${resolved.section}:${resolved.view ?? "default"}:${resolved.choosing ? "choosing" : "idle"}`).toBe(
+      expected,
+    );
+  });
+
+  it("keeps rankings, selection, and review within the canonical Results URL", () => {
     render(
-      <MemoryRouter initialEntries={["/admin/events/e?tab=scores"]}>
+      <MemoryRouter initialEntries={["/admin/events/e?tab=results"]}>
         <Workspace />
       </MemoryRouter>,
     );
     fireEvent.click(screen.getByRole("button", { name: "Choose" }));
-    expect(screen.getByRole("status").textContent).toBe(
-      "?tab=results&resultView=choose",
-    );
+    expect(screen.getByRole("status").textContent).toBe("?tab=results&view=winners&resultView=choose");
     fireEvent.click(screen.getByRole("button", { name: "Review" }));
-    expect(screen.getByRole("status").textContent).toBe("?tab=results");
+    expect(screen.getByRole("status").textContent).toBe("?tab=results&view=winners");
+    fireEvent.click(screen.getByRole("button", { name: "Rankings" }));
+    expect(screen.getByText("results:rankings:idle")).toBeInTheDocument();
   });
 });

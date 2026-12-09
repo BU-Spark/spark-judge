@@ -1,0 +1,34 @@
+/* Demo Day setup steps. Colors come from admin.css tokens only. */
+.admin-setup-group { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.admin-setup-subhead { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; color: var(--admin-ink); }
+.admin-setup-title { font-weight: 500; color: var(--admin-ink); overflow-wrap: anywhere; }
+.admin-setup-meta { font-size: 13px; line-height: 1.45; color: var(--admin-muted); overflow-wrap: anywhere; }
+.admin-setup-reason { font-size: 13px; line-height: 1.45; color: var(--admin-warn-ink); }
+
+.admin-setup-list > li { padding: 12px 0; border-top: 1px solid var(--admin-line); min-width: 0; }
+.admin-setup-list > li:last-child { border-bottom: 1px solid var(--admin-line); }
+
+.admin-setup-options {
+  max-height: 14rem;
+  overflow-y: auto;
+  border: 1px solid var(--admin-line);
+  border-radius: var(--admin-radius-control);
+  background: var(--admin-paper);
+}
+.admin-setup-options > li + li { border-top: 1px solid var(--admin-line); }
+.admin-setup-option {
+  display: flex;
+  width: 100%;
+  min-height: 44px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  text-align: left;
+  cursor: pointer;
+}
+.admin-setup-option:hover { background: var(--admin-hover); }
+.admin-setup-option[aria-pressed="true"] { background: var(--admin-selected); }
+
+.admin-setup-reconcile > li { padding: 20px 0; border-top: 1px solid var(--admin-line); }
+.admin-setup-match { display: flex; flex-direction: column; gap: 16px; min-width: 0; }

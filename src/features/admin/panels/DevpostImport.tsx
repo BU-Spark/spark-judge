@@ -5,6 +5,7 @@ import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import { ConfirmDialog } from "../../../components/ui/ConfirmDialog";
 import { errorMessage } from "../../../lib/operationOutcome";
+import { Button, Checkbox, Notice, Stats } from "../ui";
 import {
   planDevpostImport,
   type DevpostExistingTeam,
@@ -12,6 +13,7 @@ import {
   type DevpostPrize,
   type DevpostTeam,
 } from "./devpostCsv";
+import "./AddTeamPanel.css";
 
 type ImportResult = {
   fileName: string;
@@ -36,17 +38,28 @@ function List({
   tone?: "neutral" | "warning";
 }) {
   if (items.length === 0) return null;
+  const list = (
+    <ul>
+      {items.map((item) => (
+        <li key={item}>{item}</li>
+      ))}
+    </ul>
+  );
+  if (tone === "warning") {
+    return (
+      <Notice tone="warning" title={title}>
+        <div className="admin-import-group">
+          {hint && <p>{hint}</p>}
+          {list}
+        </div>
+      </Notice>
+    );
+  }
   return (
-    <div
-      className={`rounded-md border p-3 text-sm space-y-1 ${tone === "warning" ? "border-amber-500/40 bg-amber-500/5" : "border-border"}`}
-    >
-      <p className="font-medium fi-ink">{title}</p>
-      {hint && <p className="text-xs fi-muted">{hint}</p>}
-      <ul className="list-disc pl-5 space-y-1 fi-muted">
-        {items.map((item) => (
-          <li key={item}>{item}</li>
-        ))}
-      </ul>
+    <div className="admin-import-group admin-subtle">
+      <p className="admin-import-group-title">{title}</p>
+      {hint && <p>{hint}</p>}
+      {list}
     </div>
   );
 }
@@ -205,17 +218,17 @@ export function DevpostImport({
       )
     : [];
 
+  const notSubmittedCount = plan
+    ? Object.values(plan.notSubmitted).reduce((sum, count) => sum + count, 0)
+    : 0;
+
   return (
-    <div className="rounded-lg border border-border bg-muted/10 p-4 space-y-3">
-      <div className="space-y-1">
-        <h4 className="text-sm font-semibold fi-ink">Import from Devpost</h4>
-        <p className="text-sm fi-muted">
-          Upload the project export from Devpost (Manage Hackathon → Projects →
-          Export). Import submitted projects, or include drafts to bring teams
-          in before submission. Teams are entered only for the prizes they
-          opted into on Devpost.
-        </p>
-      </div>
+    <div className="grid gap-5">
+      <p className="admin-subtle">
+        Upload the project export from Devpost (Manage hackathon → Projects →
+        Export). Teams are entered only for the prizes they opted into on
+        Devpost.
+      </p>
       <input
         ref={fileInputRef}
         type="file"
@@ -224,92 +237,76 @@ export function DevpostImport({
         onChange={(event) => void handleFile(event)}
         className="hidden"
       />
-      <div className="space-y-1">
-        <label className="inline-flex items-center gap-2 text-sm fi-ink">
-          <input
-            type="checkbox"
-            checked={includeDrafts}
-            disabled={running}
-            onChange={(event) => toggleDrafts(event.target.checked)}
-          />
-          Include draft projects
-        </label>
-        <p className="text-xs fi-muted">
-          Draft projects become teams in HackJudge immediately. Re-import after
-          submission to update their details and prize entries.
-        </p>
-      </div>
-      <div className="flex flex-wrap items-center gap-3">
-        <button
-          type="button"
-          className="fi-key"
+      <Checkbox
+        checked={includeDrafts}
+        disabled={running}
+        onChange={toggleDrafts}
+        label="Include draft projects"
+        hint="Drafts become teams now. Import again after submission to update their details and prize entries."
+      />
+      <div className="admin-row">
+        <Button
+          icon="upload"
           disabled={running}
           onClick={() => fileInputRef.current?.click()}
         >
           {loaded ? "Choose a different export" : "Choose Devpost export"}
-        </button>
+        </Button>
         {loaded && (
-          <button
-            type="button"
-            className="fi-transport"
-            disabled={running || workCount === 0}
+          <Button
+            variant="primary"
+            disabled={workCount === 0}
+            busy={running}
+            busyLabel="Importing…"
             onClick={startImport}
           >
-            {running
-              ? "Importing…"
-              : workCount === 0
-                ? "Nothing to import"
-                : `Import ${plural(workCount, "team")}`}
-          </button>
+            {workCount === 0
+              ? "Nothing to import"
+              : `Import ${plural(workCount, "team")}`}
+          </Button>
         )}
       </div>
 
-      {readError && (
-        <p role="alert" className="text-sm text-red-700">
-          {readError}
-        </p>
-      )}
+      {readError && <Notice tone="danger">{readError}</Notice>}
 
       {plan && loaded && (
-        <div className="space-y-3" aria-live="polite">
-          <p className="text-sm fi-ink">
-            <b>{loaded.fileName}</b>: {plural(plan.totalProjects, "project")}
-            {skippedDrafts && ` (${skippedDrafts} not submitted, skipped)`}.
+        <div className="grid gap-4" aria-live="polite">
+          <p className="admin-subtle">
+            From <b>{loaded.fileName}</b>
+            {skippedDrafts && ` (${skippedDrafts} not submitted, skipped)`}
           </p>
-          {!includeDrafts && plan.totalProjects > 0 &&
-            Object.values(plan.notSubmitted).reduce((sum, count) => sum + count, 0) === plan.totalProjects && (
-              <p className="text-sm fi-ink">
+          <Stats
+            items={[
+              { label: "Projects in export", value: plan.totalProjects },
+              { label: "New teams", value: newTeams.length },
+              ...(matchedTeams.length > 0
+                ? [{ label: "Already in HackJudge", value: matchedTeams.length }]
+                : []),
+            ]}
+          />
+          {!includeDrafts &&
+            plan.totalProjects > 0 &&
+            notSubmittedCount === plan.totalProjects && (
+              <Notice tone="info">
                 No submitted projects in this export. Select "Include draft
                 projects" to import drafts now, or download a new export after
                 the teams submit.
-              </p>
+              </Notice>
             )}
-          <ul className="text-sm fi-muted space-y-1">
-            <li>
-              <b className="fi-ink">{newTeams.length}</b> new{" "}
-              {newTeams.length === 1 ? "team" : "teams"} to add
-            </li>
-            {includedDrafts > 0 && (
-              <li>
-                {plural(includedDrafts, "draft project")} included. These
-                projects have not been submitted on Devpost yet.
-              </li>
-            )}
-            {matchedTeams.length > 0 && (
-              <li>
-                <b className="fi-ink">{matchedTeams.length}</b> already in
-                HackJudge{" "}
-                <label className="inline-flex items-center gap-1 ml-2">
-                  <input
-                    type="checkbox"
-                    checked={updateExisting}
-                    onChange={(event) => setUpdateExisting(event.target.checked)}
-                  />
-                  update them from Devpost
-                </label>
-              </li>
-            )}
-          </ul>
+          {includedDrafts > 0 && (
+            <p className="admin-subtle">
+              {plural(includedDrafts, "draft project")} included. Drafts
+              haven&apos;t been submitted on Devpost yet.
+            </p>
+          )}
+          {matchedTeams.length > 0 && (
+            <Checkbox
+              checked={updateExisting}
+              onChange={setUpdateExisting}
+              label="Update existing teams from Devpost"
+              hint="Matched by Devpost link or name. Their details and prize entries are replaced."
+            />
+          )}
           <List
             tone="warning"
             title={`Not imported: ${plural(plan.problems.length, "team")} ${plan.problems.length === 1 ? "needs" : "need"} a fix`}
@@ -332,20 +329,34 @@ export function DevpostImport({
       )}
 
       {result && (
-        <div className="space-y-2" aria-live="polite">
-          <p
-            className={`text-sm ${result.failures.length ? "text-red-700" : "fi-ink"}`}
+        <div aria-live="polite">
+          <Notice
+            tone={result.failures.length ? "danger" : "success"}
+            title={
+              <>
+                From {result.fileName}: added {plural(result.added, "team")}
+                {result.updated > 0 && `, updated ${result.updated}`}
+                {result.unchanged > 0 && `, left ${result.unchanged} unchanged`}.
+              </>
+            }
           >
-            From {result.fileName}: added {plural(result.added, "team")}
-            {result.updated > 0 && `, updated ${result.updated}`}
-            {result.unchanged > 0 && `, left ${result.unchanged} unchanged`}.
-          </p>
-          <List
-            tone="warning"
-            title={`Couldn't save ${plural(result.failures.length, "team")}`}
-            hint="Import the same file again to retry. Teams that were saved won't be duplicated."
-            items={result.failures}
-          />
+            {result.failures.length > 0 && (
+              <div className="admin-import-group">
+                <p className="admin-import-group-title">
+                  Couldn&apos;t save {plural(result.failures.length, "team")}
+                </p>
+                <p>
+                  Import the same file again to retry. Teams that were saved
+                  won&apos;t be duplicated.
+                </p>
+                <ul>
+                  {result.failures.map((failure) => (
+                    <li key={failure}>{failure}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </Notice>
         </div>
       )}
 
@@ -367,15 +378,16 @@ export function DevpostImport({
           edits made in HackJudge for them will be overwritten. Scores aren't
           affected.
         </p>
-        <p className="mt-2 text-sm fi-muted">
+        <p className="admin-subtle mt-2">
           {toUpdate
             .slice(0, 8)
             .map((team) => team.name)
             .join(", ")}
           {toUpdate.length > 8 && `, and ${toUpdate.length - 8} more`}
         </p>
-        <p className="mt-2 text-sm fi-muted">
-          To add only new teams, go back and untick “update them from Devpost”.
+        <p className="admin-subtle mt-2">
+          To add only new teams, go back and clear “Update existing teams from
+          Devpost”.
         </p>
       </ConfirmDialog>
     </div>

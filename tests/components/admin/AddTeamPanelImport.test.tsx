@@ -31,6 +31,8 @@ function csvFile() {
 }
 
 async function loadCsv(container: HTMLElement) {
+  // Hackathon bulk mode opens on the Devpost source; switch to the CSV source.
+  fireEvent.click(screen.getByRole("button", { name: "CSV file" }));
   const input = container.querySelector('input[aria-label="Team CSV file"]') as HTMLInputElement;
   await act(async () => {
     fireEvent.change(input, { target: { files: [csvFile()] } });
@@ -62,7 +64,7 @@ describe("CSV import partial failure (I02)", () => {
     await loadCsv(container);
 
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Import 2 Teams" }));
+      fireEvent.click(screen.getByRole("button", { name: "Import 2 teams" }));
     });
 
     expect(createTeam).toHaveBeenCalledTimes(2);
@@ -104,12 +106,12 @@ describe("CSV import partial failure (I02)", () => {
     );
     await loadCsv(container);
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Import 2 Teams" }));
+      fireEvent.click(screen.getByRole("button", { name: "Import 2 teams" }));
     });
 
     expect(screen.getByText("Not created (1)")).toBeInTheDocument();
     expect(screen.queryByText(/Created, but prizes not saved/)).not.toBeInTheDocument();
     expect(setPrizes).not.toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: "Import 1 Team" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Import 1 team" })).toBeInTheDocument();
   });
 });

@@ -169,6 +169,27 @@ describe("HackathonOverviewTab", () => {
     expect(onLockScoring).toHaveBeenCalledTimes(3);
   });
 
+  it("offers unlock while scoring is locked and results are unpublished", () => {
+    const onRequestUnlock = vi.fn();
+    const props = renderOverview({
+      event: {
+        _id: "event1",
+        name: "DS+X",
+        judgeCode: "CODE",
+        categories: [{ name: "Impact" }],
+        startDate: NOW - 3_600_000,
+        endDate: NOW + 3_600_000,
+        scoringLockedAt: NOW - 60_000,
+        teams,
+      },
+      onRequestUnlock,
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Unlock scoring…" }));
+    expect(onRequestUnlock).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Choose winners" }));
+    expect(props.onNavigate).toHaveBeenCalledWith("results");
+  });
+
   it("shows readiness blockers before the event and routes to the fix", () => {
     const props = renderOverview({
       status: "upcoming",

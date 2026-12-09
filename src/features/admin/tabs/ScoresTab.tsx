@@ -1,11 +1,9 @@
-import type { ReactNode } from "react";
-import type { ScorePrizeFilter } from "../components/ScoringDashboard";
+import { ScoringDashboard, type ScorePrizeFilter } from "../components/ScoringDashboard";
 import { getEventMode } from "../../../lib/eventModes";
-import {
-  CODE_AND_TELL_RANK_HEADERS,
-  CodeAndTellScoringExplainer,
-} from "../codeAndTell/CodeAndTellScoringExplainer";
+import { CODE_AND_TELL_RANK_HEADERS } from "../../../lib/codeAndTellConstants";
 import { CODE_AND_TELL_MAX_RANKS } from "../../../lib/codeAndTellConstants";
+import { Badge, Button, EmptyState, Section, Stats, type BadgeTone } from "../ui";
+import "./ScoresTab.css";
 
 type CodeAndTellSummary = {
   totalBallots: number;
@@ -61,10 +59,6 @@ export function ScoresTab({
   eventStatus,
   resultsReleased,
   scoringLocked,
-  lockingScores,
-  onFinishEvent,
-  onToggleScoringLock,
-  onOpenWinners,
   appreciationSummary,
   integritySummary,
   isScanningIntegrity,
@@ -74,26 +68,14 @@ export function ScoresTab({
   onRestoreIntegrityFinding,
   onReviewIntegrityAppreciations,
   onExportAppreciationsCsv,
-  onDownloadQrCodes,
-  isGeneratingQr,
   detailedScores,
   prizeFilters,
   codeAndTellSummary,
-  viewMode,
-  setViewMode,
-  ScoringDashboard,
-  MedalIcon,
-  BarChartIcon,
-  LightbulbIcon,
 }: {
   eventMode?: "hackathon" | "demo_day" | "code_and_tell";
   eventStatus: "upcoming" | "active" | "past";
   resultsReleased: boolean;
   scoringLocked: boolean;
-  lockingScores: boolean;
-  onFinishEvent: () => void;
-  onToggleScoringLock: () => void;
-  onOpenWinners: () => void;
   appreciationSummary: any;
   integritySummary: IntegritySummary;
   isScanningIntegrity: boolean;
@@ -106,89 +88,100 @@ export function ScoresTab({
     reviewStatus: "accepted" | "flagged" | "rejected",
   ) => void;
   onExportAppreciationsCsv: () => void;
-  onDownloadQrCodes: () => void;
-  isGeneratingQr: boolean;
   detailedScores: any;
   prizeFilters?: ScorePrizeFilter[];
   codeAndTellSummary: CodeAndTellSummary;
-  viewMode: "table" | "chart";
-  setViewMode: (mode: "table" | "chart") => void;
-  ScoringDashboard: (props: any) => ReactNode;
-  MedalIcon: (props: any) => ReactNode;
-  BarChartIcon: (props: any) => ReactNode;
-  LightbulbIcon: (props: any) => ReactNode;
 }) {
   const mode = getEventMode(eventMode);
   const isHackathon = mode === "hackathon";
   const isDemoDay = mode === "demo_day";
   const isCodeAndTell = mode === "code_and_tell";
-  const statusLabel = resultsReleased ? "Results published" : eventStatus === "upcoming" ? "Event upcoming"
-    : eventStatus === "past" ? "Event finished" : isHackathon && scoringLocked ? "Scoring locked"
-    : isCodeAndTell ? "Balloting open" : isDemoDay ? "Appreciations open" : "Judging open";
+
+  const status: { label: string; tone: BadgeTone; detail: string } = resultsReleased
+    ? { label: "Results published", tone: "success", detail: "Winners are public." }
+    : eventStatus === "upcoming"
+      ? { label: "Event upcoming", tone: "neutral", detail: "Rankings fill in once the event starts." }
+      : isHackathon && scoringLocked
+        ? { label: "Scoring locked", tone: "info", detail: "Judges can't submit or change scores." }
+        : eventStatus === "past"
+          ? { label: "Event finished", tone: "neutral", detail: "Choose winners and publish them in Winners." }
+          : isCodeAndTell
+            ? { label: "Balloting open", tone: "accent", detail: "Standings change as ballots come in." }
+            : isDemoDay
+              ? { label: "Hearts open", tone: "accent", detail: "Rankings change as attendees send hearts." }
+              : { label: "Judging open", tone: "accent", detail: "Judges can still submit and change scores." };
 
   return (
-    <>
-      <div className="admin-scores-toolbar">
-        <div><h3>{statusLabel}</h3><p className="fi-muted">{isHackathon ? (scoringLocked ? "Scores are locked for deliberation." : "Review judge scores and lock scoring when judging is complete.") : "Review standings here. Choose winners and publish in Results."}</p></div>
-        <div className="admin-results-actions">
-          {eventStatus === "active" && !resultsReleased && <button className="fi-key" onClick={onFinishEvent}>Finish event</button>}
-          {isHackathon && !resultsReleased && <button className="fi-key" onClick={onToggleScoringLock} disabled={lockingScores}>
-            {lockingScores ? "Updating…" : scoringLocked ? "Unlock scoring" : "Lock scoring"}
-          </button>}
-          <button className="fi-transport" onClick={onOpenWinners}>Go to results</button>
-        </div>
-      </div>
+    <div className="admin-stack">
+      <p className="admin-row">
+        <Badge tone={status.tone}>{status.label}</Badge>
+        <span className="admin-subtle">{status.detail}</span>
+      </p>
+
       {isDemoDay ? (
         appreciationSummary ? (
-          <div className="space-y-6">
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm bg-muted/30 px-4 py-3 rounded-lg border border-border">
-              <div className="flex items-center gap-2">
-                <span className="fi-muted">
-                  Total Appreciations:
-                </span>
-                <span className="font-semibold text-pink-500">
-                  {appreciationSummary.totalAppreciations}
-                </span>
+          <>
+            <Section
+              title="Project rankings"
+              description={`Ranked by clean hearts. Each attendee has ${
+                appreciationSummary.appreciationBudgetPerAttendee ?? 100
+              } hearts and can give a project up to ${
+                appreciationSummary.appreciationMaxPerTeam ?? 10
+              }.`}
+              actions={
+                <Button icon="download" onClick={onExportAppreciationsCsv}>
+                  Export CSV
+                </Button>
+              }
+            >
+              <div className="admin-stack">
+                <Stats
+                  items={[
+                    { label: "Hearts sent", value: appreciationSummary.totalAppreciations },
+                    {
+                      label: "Clean hearts",
+                      value:
+                        appreciationSummary.cleanAppreciations ??
+                        appreciationSummary.totalAppreciations,
+                    },
+                    { label: "Attendees", value: appreciationSummary.uniqueAttendees },
+                    { label: "Projects", value: appreciationSummary.teams.length },
+                  ]}
+                />
+                <div className="admin-table-wrap">
+                  <table className="admin-table">
+                    <thead>
+                      <tr>
+                        <th scope="col">Rank</th>
+                        <th scope="col">Project</th>
+                        <th scope="col">Course</th>
+                        <th scope="col" className="admin-num">Clean hearts</th>
+                        <th scope="col" className="admin-num">All hearts</th>
+                        <th scope="col">Review</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {appreciationSummary.teams.map((team: any, index: number) => (
+                        <tr key={team.teamId}>
+                          <td className="admin-scores-rank">#{index + 1}</td>
+                          <td className="admin-scores-name">{team.teamName}</td>
+                          <td className="admin-subtle">{team.courseCode || "—"}</td>
+                          <td className="admin-num">{team.cleanScore}</td>
+                          <td className="admin-num admin-subtle">{team.rawScore}</td>
+                          <td>
+                            {team.flagged ? (
+                              <Badge tone="warning">Flagged</Badge>
+                            ) : (
+                              <span className="admin-subtle">—</span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
-              <div className="w-px h-4 bg-border hidden sm:block"></div>
-              <div className="flex items-center gap-2">
-                <span className="fi-muted">Clean Count:</span>
-                <span className="font-semibold fi-ink">
-                  {appreciationSummary.cleanAppreciations ??
-                    appreciationSummary.totalAppreciations}
-                </span>
-              </div>
-              <div className="w-px h-4 bg-border hidden sm:block"></div>
-              <div className="flex items-center gap-2">
-                <span className="fi-muted">Unique Attendees:</span>
-                <span className="font-semibold fi-ink">
-                  {appreciationSummary.uniqueAttendees}
-                </span>
-              </div>
-              <div className="w-px h-4 bg-border hidden sm:block"></div>
-              <div className="flex items-center gap-2">
-                <span className="fi-muted">Projects:</span>
-                <span className="font-semibold fi-ink">
-                  {appreciationSummary.teams.length}
-                </span>
-              </div>
-            </div>
-
-            <ScoringBasisPanel
-              title="Scoring basis"
-              description="Demo Day rankings use attendee appreciations. Each heart has equal weight, with per-attendee and per-project caps controlling distribution."
-              items={[
-                {
-                  label: "Attendee budget",
-                  value: `${appreciationSummary.appreciationBudgetPerAttendee ?? 100} hearts`,
-                },
-                {
-                  label: "Per-project cap",
-                  value: `${appreciationSummary.appreciationMaxPerTeam ?? 10} hearts`,
-                },
-                { label: "Ranking field", value: "Clean appreciations" },
-              ]}
-            />
+            </Section>
 
             <DemoDayIntegrityPanel
               integritySummary={integritySummary}
@@ -199,281 +192,125 @@ export function ScoresTab({
               onRestore={onRestoreIntegrityFinding}
               onReviewAppreciations={onReviewIntegrityAppreciations}
             />
-
-            <div className="flex justify-end gap-3">
-              <button
-                onClick={onExportAppreciationsCsv}
-                className="fi-key flex items-center gap-2"
-              >
-                <svg
-                  className="w-4 h-4"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"
-                  />
-                </svg>
-                Export CSV
-              </button>
-              <button
-                onClick={onDownloadQrCodes}
-                disabled={isGeneratingQr}
-                className="bg-pink-500 hover:bg-pink-600 text-white font-medium px-4 py-2 rounded-lg transition-all flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {isGeneratingQr ? "Generating..." : "Download QR Codes"}
-              </button>
-            </div>
-
-            <div className="fi-panel p-6 fi-surface">
-              <h4 className="text-xl fi-zone font-bold fi-ink mb-4">
-                Project Rankings
-              </h4>
-              <div className="overflow-x-auto">
-                <table className="min-w-full text-left">
-                  <thead className="bg-muted/20 border-b border-border">
-                    <tr>
-                      <th className="px-4 py-3 text-xs font-bold fi-muted uppercase tracking-wide">
-                        Rank
-                      </th>
-                      <th className="px-4 py-3 text-xs font-bold fi-muted uppercase tracking-wide">
-                        Project
-                      </th>
-                      <th className="px-4 py-3 text-xs font-bold fi-muted uppercase tracking-wide">
-                        Course
-                      </th>
-                      <th className="px-4 py-3 text-xs font-bold fi-muted uppercase tracking-wide">
-                        Clean
-                      </th>
-                      <th className="px-4 py-3 text-xs font-bold fi-muted uppercase tracking-wide">
-                        Raw
-                      </th>
-                      <th className="px-4 py-3 text-xs font-bold fi-muted uppercase tracking-wide">
-                        Review
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {appreciationSummary.teams.map(
-                      (team: any, index: number) => (
-                        <tr
-                          key={team.teamId}
-                          className="hover:bg-muted/20 transition-colors"
-                        >
-                          <td className="px-4 py-3 text-sm font-bold fi-ink">
-                            <span className="flex items-center gap-2">
-                              #{index + 1}
-                              {index === 0 && (
-                                <MedalIcon className="h-5 w-5 text-amber-500" />
-                              )}
-                            </span>
-                          </td>
-                          <td className="px-4 py-3 text-sm font-semibold fi-ink">
-                            {team.teamName}
-                          </td>
-                          <td className="px-4 py-3 text-sm fi-muted">
-                            {team.courseCode || "-"}
-                          </td>
-                          <td className="px-4 py-3 text-sm fi-ink">
-                            {team.cleanScore}
-                          </td>
-                          <td className="px-4 py-3 text-sm fi-muted">
-                            {team.rawScore}
-                          </td>
-                          <td className="px-4 py-3 text-sm">
-                            {team.flagged ? (
-                              <span className="inline-flex items-center rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-xs font-medium text-amber-700 ">
-                                Flagged
-                              </span>
-                            ) : (
-                              <span className="fi-muted">-</span>
-                            )}
-                          </td>
-                        </tr>
-                      ),
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
+          </>
         ) : (
-          <EmptyState
-            icon="❤️"
-            title="No Appreciations Yet"
-            description="Attendees haven't given any appreciations yet. Share the event link to get started!"
-          />
+          <Section title="Project rankings">
+            <EmptyState title="No hearts yet">
+              Attendees haven't sent any hearts. Share the event link to get started.
+            </EmptyState>
+          </Section>
         )
       ) : isCodeAndTell ? (
-        codeAndTellSummary && codeAndTellSummary.standings.length > 0 ? (
-          <div className="space-y-6">
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm bg-muted/30 px-4 py-3 rounded-lg border border-border">
-              <div className="flex items-center gap-2">
-                <span className="fi-muted">
-                  Valid ballots (scoring):
-                </span>
-                <span className="font-semibold text-amber-500">
-                  {codeAndTellSummary.totalBallots}
-                </span>
-              </div>
-              <div className="w-px h-4 bg-border hidden sm:block"></div>
-              <div className="flex items-center gap-2">
-                <span className="fi-muted">Visible projects:</span>
-                <span className="font-semibold fi-ink">
-                  {codeAndTellSummary.standings.length}
-                </span>
-              </div>
-              <div className="w-px h-4 bg-border hidden sm:block"></div>
-              <div className="flex items-center gap-2">
-                <span className="fi-muted">Winner status:</span>
-                <span className="font-semibold fi-ink">
-                  {codeAndTellSummary.selectedWinnerId
-                    ? `Selected: ${codeAndTellSummary.standings.find((s) => s.teamId === codeAndTellSummary.selectedWinnerId)?.name || "Unknown"}`
-                    : codeAndTellSummary.totalBallots > 0 &&
-                        codeAndTellSummary.defaultWinnerId
-                      ? `Leading: ${codeAndTellSummary.standings.find((s) => s.teamId === codeAndTellSummary.defaultWinnerId)?.name || "Unknown"}`
-                      : "Pending"}
-                </span>
-              </div>
-            </div>
-
-            <ScoringBasisPanel
-              title="Scoring basis"
-              description="Code & Tell uses Borda-style ranked voting. Higher ranks contribute more points, and rank counts are shown for tie review."
-              items={CODE_AND_TELL_RANK_HEADERS.map((label, index) => ({
-                label,
-                value: `${CODE_AND_TELL_MAX_RANKS - index} pts`,
-              }))}
-            />
-
-            {typeof codeAndTellSummary.rankedVoteRowCount === "number" && (
-              <p className="text-xs fi-muted">
-                Ballot records stored: {codeAndTellSummary.rankedVoteRowCount}
-                {codeAndTellSummary.maxBallots != null
-                  ? ` / cap ${codeAndTellSummary.maxBallots}${
-                      codeAndTellSummary.ballotsRemaining != null
-                        ? ` (${codeAndTellSummary.ballotsRemaining} slot${
-                            codeAndTellSummary.ballotsRemaining === 1 ? "" : "s"
-                          } left for new voters)`
-                        : ""
-                    }`
-                  : ""}
-                . Valid ballot count can differ if a row has no ranks counted
-                toward scoring.
-              </p>
-            )}
-
-            <div className="fi-panel p-6 fi-surface">
-              <div className="flex items-center gap-3 mb-4">
-                <h4 className="text-xl fi-zone font-bold fi-ink">
-                  Standings
-                </h4>
-                <CodeAndTellScoringExplainer />
-              </div>
-              <div className="overflow-x-auto">
-                <table className="min-w-[48rem] w-full text-left text-sm">
-                  <thead className="bg-muted/20 border-b border-border">
-                    <tr>
-                      <th className="px-4 py-3 text-xs font-bold fi-muted uppercase tracking-wide">
-                        Rank
-                      </th>
-                      <th className="px-4 py-3 text-xs font-bold fi-muted uppercase tracking-wide">
-                        Project
-                      </th>
-                      <th className="px-4 py-3 text-xs font-bold fi-muted uppercase tracking-wide">
-                        Points
-                      </th>
-                      <th className="px-4 py-3 text-xs font-bold fi-muted uppercase tracking-wide">
-                        Ballots
-                      </th>
-                      {CODE_AND_TELL_RANK_HEADERS.map((label) => (
-                        <th
-                          key={label}
-                          className="px-2 py-3 text-center text-xs font-bold fi-muted uppercase tracking-wide whitespace-nowrap"
-                        >
-                          {label}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {codeAndTellSummary.standings.map((row, index) => (
-                      <tr
-                        key={row.teamId}
-                        className="hover:bg-muted/20 transition-colors"
-                      >
-                        <td className="px-4 py-3 text-sm font-bold fi-ink">
-                          #{index + 1}
-                        </td>
-                        <td className="px-4 py-3 text-sm font-semibold fi-ink">
-                          {row.name}
-                        </td>
-                        <td className="px-4 py-3 text-sm fi-ink">
-                          {row.points}
-                        </td>
-                        <td className="px-4 py-3 text-sm fi-muted">
-                          {row.ballotsCount}
-                        </td>
-                        {CODE_AND_TELL_RANK_HEADERS.map((_, rankIndex) => (
-                          <td
-                            key={rankIndex}
-                            className="px-2 py-3 text-center text-sm fi-muted"
-                          >
-                            {row.rankCounts[rankIndex] ?? 0}
-                          </td>
-                        ))}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        ) : (
-          <EmptyState
-            icon="🏁"
-            title="No Ballots Yet"
-            description="Signed-in users have not submitted ranked ballots for this event yet."
-          />
-        )
+        <Section
+          title="Standings"
+          description={`Voters rank up to ${CODE_AND_TELL_MAX_RANKS} projects. A 1st-place vote is worth ${CODE_AND_TELL_MAX_RANKS} points, down to 1 point for ${CODE_AND_TELL_RANK_HEADERS[CODE_AND_TELL_MAX_RANKS - 1]}. Ties go to the most 1st-place votes, then 2nd-place, and so on.`}
+        >
+          {codeAndTellSummary && codeAndTellSummary.standings.length > 0 ? (
+            <CodeAndTellStandings summary={codeAndTellSummary} />
+          ) : (
+            <EmptyState title="No ballots yet">
+              No one has submitted a ranked ballot for this event.
+            </EmptyState>
+          )}
+        </Section>
       ) : detailedScores ? (
         <ScoringDashboard
           scores={detailedScores}
           prizeFilters={prizeFilters}
-          viewMode={viewMode}
-          setViewMode={setViewMode}
         />
       ) : (
-        <div className="fi-panel p-12 fi-surface text-center">
-          <div className="mb-4 flex justify-center">
-            <BarChartIcon className="h-14 w-14 fi-muted" />
-          </div>
-          <h3 className="text-2xl fi-zone font-bold fi-ink mb-2">
-            No Scores Yet
-          </h3>
-          <p className="fi-muted mb-6">
-            Judges haven't submitted any scores for this event yet.
-          </p>
-          <div className="max-w-md mx-auto text-left bg-muted/30 rounded-lg p-4 text-sm fi-muted">
-            <p className="font-semibold mb-2 flex items-center gap-2">
-              <LightbulbIcon className="h-4 w-4 text-amber-500" />
-              To see demo scores:
-            </p>
-            <ol className="list-decimal list-inside space-y-1">
-              <li>Open your Convex dashboard</li>
-              <li>Go to Functions → seed:seedJudgeScores</li>
-              <li>Click "Run" to generate demo data</li>
-            </ol>
-          </div>
-        </div>
+        <Section title="Team rankings">
+          <EmptyState title="No scores yet">
+            Judges haven't submitted any scores for this event.
+          </EmptyState>
+        </Section>
       )}
-    </>
+    </div>
   );
 }
+
+function CodeAndTellStandings({
+  summary,
+}: {
+  summary: NonNullable<CodeAndTellSummary>;
+}) {
+  const nameOf = (teamId: string | null) =>
+    summary.standings.find((row) => row.teamId === teamId)?.name || "Unknown";
+  const winner = summary.selectedWinnerId
+    ? { tone: "success" as const, label: "Winner selected", name: nameOf(summary.selectedWinnerId) }
+    : summary.totalBallots > 0 && summary.defaultWinnerId
+      ? { tone: "info" as const, label: "Leading", name: nameOf(summary.defaultWinnerId) }
+      : null;
+
+  return (
+    <div className="admin-stack">
+      <Stats
+        items={[
+          { label: "Valid ballots", value: summary.totalBallots },
+          { label: "Projects", value: summary.standings.length },
+        ]}
+      />
+      <p className="admin-row">
+        {winner ? (
+          <>
+            <Badge tone={winner.tone}>{winner.label}</Badge>
+            <span className="admin-scores-name">{winner.name}</span>
+          </>
+        ) : (
+          <Badge>Winner pending</Badge>
+        )}
+      </p>
+      {typeof summary.rankedVoteRowCount === "number" && (
+        <p className="admin-subtle">
+          {summary.rankedVoteRowCount} ballot
+          {summary.rankedVoteRowCount === 1 ? "" : "s"} stored
+          {summary.maxBallots != null
+            ? ` of ${summary.maxBallots} allowed${
+                summary.ballotsRemaining != null
+                  ? ` (${summary.ballotsRemaining} left for new voters)`
+                  : ""
+              }`
+            : ""}
+          . A stored ballot with no counted ranks isn't a valid ballot.
+        </p>
+      )}
+      <div className="admin-table-wrap">
+        <table className="admin-table admin-scores-wide">
+          <thead>
+            <tr>
+              <th scope="col">Rank</th>
+              <th scope="col">Project</th>
+              <th scope="col" className="admin-num">Points</th>
+              <th scope="col" className="admin-num">Ballots</th>
+              {CODE_AND_TELL_RANK_HEADERS.map((label) => (
+                <th key={label} scope="col" className="admin-num">
+                  {label}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {summary.standings.map((row, index) => (
+              <tr key={row.teamId}>
+                <td className="admin-scores-rank">#{index + 1}</td>
+                <td className="admin-scores-name">{row.name}</td>
+                <td className="admin-num">{row.points}</td>
+                <td className="admin-num admin-subtle">{row.ballotsCount}</td>
+                {CODE_AND_TELL_RANK_HEADERS.map((_, rankIndex) => (
+                  <td key={rankIndex} className="admin-num admin-subtle">
+                    {row.rankCounts[rankIndex] ?? 0}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
 function DemoDayIntegrityPanel({
   integritySummary,
@@ -501,261 +338,128 @@ function DemoDayIntegrityPanel({
   const rejected = integritySummary?.rejectedAppreciations ?? 0;
 
   return (
-    <div className="fi-panel fi-surface border border-border rounded-lg overflow-hidden">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between px-5 py-4 border-b border-border">
-        <div>
-          <h4 className="text-lg fi-zone font-bold fi-ink">
-            Integrity Review
-          </h4>
-          <p className="text-sm fi-muted">
-            Scanner findings are suggestions. Flagged votes keep counting until
-            an admin rejects them.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={onRunScan}
-          disabled={isScanning}
-          className="fi-key whitespace-nowrap disabled:opacity-60 disabled:cursor-not-allowed"
-        >
-          {isScanning ? "Scanning..." : "Run Scan"}
-        </button>
-      </div>
+    <Section
+      title="Integrity review"
+      description="Scanner findings are suggestions. Flagged hearts keep counting until you reject them."
+      actions={
+        <Button icon="refresh" onClick={onRunScan} busy={isScanning} busyLabel="Scanning…">
+          Run scan
+        </Button>
+      }
+    >
+      <div className="admin-stack">
+        <Stats
+          items={[
+            { label: "Open findings", value: openFindings },
+            { label: "Flagged hearts", value: flagged },
+            { label: "Rejected hearts", value: rejected },
+          ]}
+        />
 
-      <div className="grid grid-cols-3 divide-x divide-border border-b border-border bg-muted/20">
-        <IntegrityMetric label="Open" value={openFindings} tone="amber" />
-        <IntegrityMetric label="Flagged votes" value={flagged} tone="amber" />
-        <IntegrityMetric label="Rejected votes" value={rejected} tone="rose" />
-      </div>
-
-      {integritySummary === undefined ? (
-        <div className="px-5 py-4 text-sm fi-muted">
-          Loading integrity findings...
-        </div>
-      ) : findings.length === 0 ? (
-        <div className="px-5 py-4 text-sm fi-muted">
-          No integrity findings yet.
-        </div>
-      ) : (
-        <div className="divide-y divide-border">
-          {findings.slice(0, 8).map((finding) => (
-            <div key={String(finding._id)} className="px-5 py-4 space-y-3">
-              <div className="flex flex-col gap-2 lg:flex-row lg:items-start lg:justify-between">
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2 mb-1">
-                    <span
-                      className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${
-                        finding.status === "open"
-                          ? "bg-amber-500/10 text-amber-700 "
-                          : finding.status === "rejected"
-                            ? "bg-rose-500/10 text-rose-700 "
-                            : "bg-muted fi-muted"
-                      }`}
-                    >
-                      {finding.status}
-                    </span>
-                    <span className="text-xs font-mono fi-muted">
-                      {finding.type.replace(/_/g, " ")} · risk{" "}
-                      {finding.riskScore}
-                    </span>
+        {integritySummary === undefined ? (
+          <p className="admin-subtle">Loading findings…</p>
+        ) : findings.length === 0 ? (
+          <p className="admin-subtle">No findings yet.</p>
+        ) : (
+          <ul className="admin-integrity-list">
+            {findings.slice(0, 8).map((finding) => {
+              const affectedTeams = finding.affectedTeams ?? [];
+              return (
+                <li key={String(finding._id)}>
+                  <div className="admin-integrity-head">
+                    <div className="min-w-0">
+                      <p className="admin-row">
+                        <Badge
+                          tone={
+                            finding.status === "open"
+                              ? "warning"
+                              : finding.status === "rejected"
+                                ? "danger"
+                                : "neutral"
+                          }
+                        >
+                          {finding.status.charAt(0).toUpperCase() + finding.status.slice(1)}
+                        </Badge>
+                        <span className="admin-subtle">
+                          {finding.type.replace(/_/g, " ")} · risk {finding.riskScore}
+                        </span>
+                      </p>
+                      <p className="admin-integrity-summary">{finding.summary}</p>
+                      <p className="admin-subtle">
+                        {plural(finding.affectedCount, "heart")} ·{" "}
+                        {plural(finding.affectedTeamIds.length, "project")} ·{" "}
+                        {plural(finding.affectedAttendeeIds.length, "attendee ID")}
+                      </p>
+                    </div>
+                    <div className="admin-row">
+                      {finding.status === "open" && (
+                        <Button size="sm" onClick={() => onMarkReviewed(finding._id)}>
+                          Mark reviewed
+                        </Button>
+                      )}
+                      {finding.status !== "rejected" ? (
+                        <Button size="sm" variant="danger" onClick={() => onReject(finding._id)}>
+                          Reject hearts
+                        </Button>
+                      ) : (
+                        <Button size="sm" onClick={() => onRestore(finding._id)}>
+                          Restore hearts
+                        </Button>
+                      )}
+                    </div>
                   </div>
-                  <p className="text-sm font-medium fi-ink">
-                    {finding.summary}
-                  </p>
-                  <p className="mt-1 text-xs fi-muted">
-                    {finding.affectedCount} vote
-                    {finding.affectedCount === 1 ? "" : "s"} ·{" "}
-                    {finding.affectedTeamIds.length} project
-                    {finding.affectedTeamIds.length === 1 ? "" : "s"} ·{" "}
-                    {finding.affectedAttendeeIds.length} attendee ID
-                    {finding.affectedAttendeeIds.length === 1 ? "" : "s"}
-                  </p>
-                  {(finding.affectedTeams?.length ?? 0) > 0 && (
-                    <p className="mt-1 text-xs fi-muted">
-                      Affected:{" "}
-                      {finding.affectedTeams
-                        ?.slice(0, 3)
-                        .map((team) => team.teamName)
-                        .join(", ")}
-                      {(finding.affectedTeams?.length ?? 0) > 3
-                        ? ` +${(finding.affectedTeams?.length ?? 0) - 3} more`
-                        : ""}
+                  {finding.reasons.length > 0 && (
+                    <p className="admin-row">
+                      {finding.reasons.slice(0, 5).map((reason) => (
+                        <Badge key={reason}>{reason}</Badge>
+                      ))}
                     </p>
                   )}
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {finding.status === "open" && (
-                    <button
-                      type="button"
-                      onClick={() => onMarkReviewed(finding._id)}
-                      className="fi-key text-xs"
-                    >
-                      Mark reviewed
-                    </button>
+                  {affectedTeams.length > 0 && (
+                    <ul className="admin-integrity-teams" aria-label="Affected projects">
+                      {affectedTeams.slice(0, 5).map((team) => (
+                        <li key={team.teamId}>
+                          <div className="min-w-0">
+                            <p className="admin-scores-name">{team.teamName}</p>
+                            <p className="admin-subtle">
+                              {plural(team.affectedVotes, "affected heart")} ·{" "}
+                              {team.projectedCleanScoreImpact > 0
+                                ? `rejecting removes ${team.projectedCleanScoreImpact} from the clean count`
+                                : "not in the clean count"}
+                            </p>
+                          </div>
+                          {team.projectedCleanScoreImpact > 0 && (
+                            <Button
+                              size="sm"
+                              variant="danger"
+                              aria-label={`Reject affected hearts for ${team.teamName}`}
+                              onClick={() => onReviewAppreciations(team.appreciationIds, "rejected")}
+                            >
+                              Reject
+                            </Button>
+                          )}
+                          {team.projectedCleanScoreImpact === 0 && (
+                            <Button
+                              size="sm"
+                              aria-label={`Restore affected hearts for ${team.teamName}`}
+                              onClick={() => onReviewAppreciations(team.appreciationIds, "flagged")}
+                            >
+                              Restore
+                            </Button>
+                          )}
+                        </li>
+                      ))}
+                      {affectedTeams.length > 5 && (
+                        <li className="admin-subtle">and {affectedTeams.length - 5} more</li>
+                      )}
+                    </ul>
                   )}
-                  {finding.status !== "rejected" ? (
-                    <button
-                      type="button"
-                      onClick={() => onReject(finding._id)}
-                      className="text-xs font-medium px-3 py-2 rounded-lg border border-rose-500/30 text-rose-600 hover:bg-rose-500/10 transition-colors"
-                    >
-                      Reject votes
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => onRestore(finding._id)}
-                      className="text-xs font-medium px-3 py-2 rounded-lg border border-emerald-500/30 text-emerald-600 hover:bg-emerald-500/10 transition-colors"
-                    >
-                      Restore votes
-                    </button>
-                  )}
-                </div>
-              </div>
-              {finding.reasons.length > 0 && (
-                <div className="flex flex-wrap gap-1.5">
-                  {finding.reasons.slice(0, 5).map((reason) => (
-                    <span
-                      key={reason}
-                      className="rounded-md bg-muted px-2 py-1 text-[11px] font-mono fi-muted"
-                    >
-                      {reason}
-                    </span>
-                  ))}
-                </div>
-              )}
-              {(finding.affectedTeams?.length ?? 0) > 0 && (
-                <div className="rounded-lg border border-border bg-muted/20">
-                  {finding.affectedTeams?.slice(0, 5).map((team) => (
-                    <div
-                      key={team.teamId}
-                      className="flex flex-col gap-2 border-b border-border px-3 py-2 last:border-b-0 sm:flex-row sm:items-center sm:justify-between"
-                    >
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-medium fi-ink">
-                          {team.teamName}
-                        </p>
-                        <p className="text-xs fi-muted">
-                          {team.affectedVotes} affected vote
-                          {team.affectedVotes === 1 ? "" : "s"} · projected
-                          clean impact -{team.projectedCleanScoreImpact}
-                        </p>
-                      </div>
-                      <div className="flex shrink-0 gap-2">
-                        {team.projectedCleanScoreImpact > 0 && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              onReviewAppreciations(
-                                team.appreciationIds,
-                                "rejected",
-                              )
-                            }
-                            className="text-xs font-medium px-2.5 py-1.5 rounded-md border border-rose-500/30 text-rose-600 hover:bg-rose-500/10 transition-colors"
-                          >
-                            Reject selected
-                          </button>
-                        )}
-                        {team.projectedCleanScoreImpact === 0 && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              onReviewAppreciations(
-                                team.appreciationIds,
-                                "flagged",
-                              )
-                            }
-                            className="text-xs font-medium px-2.5 py-1.5 rounded-md border border-emerald-500/30 text-emerald-600 hover:bg-emerald-500/10 transition-colors"
-                          >
-                            Restore selected
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function IntegrityMetric({
-  label,
-  value,
-  tone,
-}: {
-  label: string;
-  value: number;
-  tone: "amber" | "rose";
-}) {
-  return (
-    <div className="px-4 py-3">
-      <p className="text-xs fi-muted">{label}</p>
-      <p
-        className={`mt-1 font-mono text-lg font-bold ${
-          tone === "rose"
-            ? "text-rose-600 "
-            : "text-amber-600 "
-        }`}
-      >
-        {value}
-      </p>
-    </div>
-  );
-}
-
-function EmptyState({
-  icon,
-  title,
-  description,
-}: {
-  icon: string;
-  title: string;
-  description: string;
-}) {
-  return (
-    <div className="fi-panel p-12 fi-surface text-center">
-      <div className="text-6xl mb-4">{icon}</div>
-      <h3 className="text-2xl fi-zone font-bold fi-ink mb-2">
-        {title}
-      </h3>
-      <p className="fi-muted">{description}</p>
-    </div>
-  );
-}
-
-function ScoringBasisPanel({
-  title,
-  description,
-  items,
-}: {
-  title: string;
-  description: string;
-  items: Array<{ label: string; value: string }>;
-}) {
-  return (
-    <div className="rounded-lg border border-border bg-muted/20 p-4">
-      <div className="mb-3">
-        <p className="text-sm font-semibold fi-ink">{title}</p>
-        <p className="mt-1 text-xs fi-muted">{description}</p>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </div>
-      <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-5">
-        {items.map((item) => (
-          <div
-            key={`${item.label}-${item.value}`}
-            className="rounded-md border border-border fi-surface px-3 py-2"
-          >
-            <p className="text-xs fi-muted">{item.label}</p>
-            <p className="mt-1 font-mono text-sm font-semibold fi-ink">
-              {item.value}
-            </p>
-          </div>
-        ))}
-      </div>
-    </div>
+    </Section>
   );
 }

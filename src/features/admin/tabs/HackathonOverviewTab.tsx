@@ -25,6 +25,7 @@ import { EventLifecycle } from "../judging/EventLifecycle";
 import { HACKATHON_STEPS, getHackathonPhase } from "../judging/hackathonPhase";
 import { ReadinessChecklist } from "../judging/ReadinessChecklist";
 import { formatAgo } from "../judging/formatAgo";
+import { Badge, Button, Icon, Section, Stats, type BadgeTone } from "../ui";
 import "../judging/judging.css";
 
 type JudgingProgress = FunctionReturnType<
@@ -49,6 +50,14 @@ const ACTIVITY_LABEL: Record<JudgeActivityStatus, string> = {
   done: "Finished queue",
 };
 
+const ACTIVITY_TONE: Record<JudgeActivityStatus, BadgeTone> = {
+  awaiting_code: "warning",
+  not_started: "neutral",
+  active: "success",
+  idle: "neutral",
+  done: "success",
+};
+
 export function HackathonOverviewTab({
   event,
   status,
@@ -57,6 +66,7 @@ export function HackathonOverviewTab({
   locking,
   onNavigate,
   onLockScoring,
+  onRequestUnlock,
 }: {
   event: any;
   status: "upcoming" | "active" | "past";
@@ -66,6 +76,8 @@ export function HackathonOverviewTab({
   onNavigate: (target: ReadinessFixTarget | "scores" | "results") => void;
   /** Resolves with a failure instead of throwing; the dialog stays open on failure. */
   onLockScoring: () => Promise<OperationResult>;
+  /** Opens the parent's unlock confirmation. Shown while scoring is locked and results are unpublished. */
+  onRequestUnlock?: () => void;
 }) {
   const eventId = event._id as Id<"events">;
   // useQueries reports a missing or failing function as a value instead of
@@ -243,14 +255,14 @@ export function HackathonOverviewTab({
       return (
         <>
           <p>Lock scoring when judging is finished.</p>
-          <button
-            type="button"
-            className="fi-transport"
+          <Button
+            variant="primary"
+            icon="lock"
             onClick={() => setConfirmLock(true)}
             disabled={locking}
           >
             Lock scoring
-          </button>
+          </Button>
         </>
       );
     }
@@ -258,25 +270,28 @@ export function HackathonOverviewTab({
       return scoringLocked ? (
         <>
           <p>Scoring is locked. Review the rankings, then choose winners.</p>
-          <button
-            type="button"
-            className="fi-transport"
-            onClick={() => onNavigate("results")}
-          >
-            Choose winners
-          </button>
+          <div className="admin-row">
+            <Button variant="primary" onClick={() => onNavigate("results")}>
+              Choose winners
+            </Button>
+            {onRequestUnlock && (
+              <Button icon="unlock" onClick={onRequestUnlock}>
+                Unlock scoring…
+              </Button>
+            )}
+          </div>
         </>
       ) : (
         <>
           <p>The event has ended. Lock scoring to start deliberation.</p>
-          <button
-            type="button"
-            className="fi-transport"
+          <Button
+            variant="primary"
+            icon="lock"
             onClick={() => setConfirmLock(true)}
             disabled={locking}
           >
             Lock scoring
-          </button>
+          </Button>
         </>
       );
     }
@@ -284,44 +299,41 @@ export function HackathonOverviewTab({
       <>
         <p>Results are published.</p>
         <a
-          className="fi-key"
+          className="admin-button"
+          data-variant="secondary"
           href={`/event/${eventId}`}
           target="_blank"
           rel="noreferrer"
         >
           View public results
+          <Icon name="external" size={16} />
         </a>
       </>
     );
   })();
 
   const readinessSection = (
-    <section
-      className="admin-overview-section"
-      aria-labelledby="readiness-title"
+    <Section
+      id="readiness"
+      title="Readiness"
+      description={
+        readiness.blockers === 0 && readiness.warnings === 0
+          ? "Everything checks out."
+          : [
+              readiness.blockers > 0 &&
+                `${readiness.blockers} ${readiness.blockers === 1 ? "blocker" : "blockers"}`,
+              readiness.warnings > 0 && `${readiness.warnings} to check`,
+            ]
+              .filter(Boolean)
+              .join(" · ")
+      }
     >
-      <div className="admin-overview-heading">
-        <div>
-          <h2 id="readiness-title">Readiness</h2>
-          <p>
-            {readiness.blockers === 0 && readiness.warnings === 0
-              ? "Everything checks out."
-              : [
-                  readiness.blockers > 0 &&
-                    `${readiness.blockers} ${readiness.blockers === 1 ? "blocker" : "blockers"}`,
-                  readiness.warnings > 0 && `${readiness.warnings} to check`,
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-          </p>
-        </div>
-      </div>
       <ReadinessChecklist checks={checks} onFix={onNavigate} />
-    </section>
+    </Section>
   );
 
   return (
-    <div className="admin-overview">
+    <div className="admin-stack admin-overview">
       <EventLifecycle
         steps={HACKATHON_STEPS}
         currentId={phase}
@@ -331,72 +343,66 @@ export function HackathonOverviewTab({
       {(!showLive || readiness.blockers > 0) && readinessSection}
 
       {showLive && scoresLoading && (
-        <p className="admin-muted">Loading judging progress…</p>
+        <p className="admin-subtle">Loading judging progress…</p>
       )}
 
       {showLive && !scoresLoading && (
         <>
-          <section
-            className="admin-overview-stats"
-            aria-label="Judging progress"
-          >
-            <div>
-              <span>Scorecards</span>
-              <strong>{scores.length}</strong>
-              <p>submitted so far</p>
-            </div>
-            <div>
-              <span>Teams with scores</span>
-              <strong>
-                {visibleTeams.length - unscoredTeams.length}
-                <small> / {visibleTeams.length}</small>
-              </strong>
-              <p>at least one judge has scored</p>
-            </div>
-            <div>
-              <span>Judges active (15 min)</span>
-              {progress ? (
-                <>
-                  <strong>
-                    {activityCounts.active}
-                    <small> / {judges.length}</small>
-                  </strong>
-                  <p>
-                    {activityCounts.awaiting_code > 0 &&
-                      `${activityCounts.awaiting_code} without code · `}
-                    {activityCounts.not_started} not started
-                  </p>
-                </>
-              ) : (
-                <strong>—</strong>
-              )}
-            </div>
+          <section aria-label="Judging progress" className="admin-overview-stats">
+            <Stats
+              items={[
+                {
+                  label: "Scorecards",
+                  value: scores.length,
+                  hint: "submitted so far",
+                },
+                {
+                  label: "Teams with scores",
+                  value: (
+                    <>
+                      {visibleTeams.length - unscoredTeams.length}
+                      <small> / {visibleTeams.length}</small>
+                    </>
+                  ),
+                  hint: "at least one judge has scored",
+                },
+                progress
+                  ? {
+                      label: "Judges active (15 min)",
+                      value: (
+                        <>
+                          {activityCounts.active}
+                          <small> / {judges.length}</small>
+                        </>
+                      ),
+                      hint: `${
+                        activityCounts.awaiting_code > 0
+                          ? `${activityCounts.awaiting_code} without code · `
+                          : ""
+                      }${activityCounts.not_started} not started`,
+                    }
+                  : { label: "Judges active (15 min)", value: "—" },
+              ]}
+            />
           </section>
 
           <div className="admin-overview-grid">
-            <section
-              className="admin-overview-section"
-              aria-labelledby="missing-title"
-            >
-              <div className="admin-overview-heading">
-                <div>
-                  <h2 id="missing-title">Missing scores</h2>
-                  <p>
-                    {unscoredTeams.length === 0
-                      ? "Every visible team has at least one score."
-                      : `${unscoredTeams.length} ${unscoredTeams.length === 1 ? "team has" : "teams have"} no scores.`}
-                  </p>
-                </div>
-                {unscoredTeams.length > 0 && (
-                  <button
-                    type="button"
-                    className="fi-key"
-                    onClick={() => void copyMissingScores()}
-                  >
+            <Section
+              id="missing-scores"
+              title="Missing scores"
+              description={
+                unscoredTeams.length === 0
+                  ? "Every visible team has at least one score."
+                  : `${unscoredTeams.length} ${unscoredTeams.length === 1 ? "team has" : "teams have"} no scores.`
+              }
+              actions={
+                unscoredTeams.length > 0 && (
+                  <Button size="sm" icon="copy" onClick={() => void copyMissingScores()}>
                     Copy list
-                  </button>
-                )}
-              </div>
+                  </Button>
+                )
+              }
+            >
               {unscoredTeams.length > 0 && (
                 <ul className="admin-missing-list">
                   {unscoredTeams.map((team) => (
@@ -409,46 +415,38 @@ export function HackathonOverviewTab({
                   ))}
                 </ul>
               )}
-            </section>
+            </Section>
 
-            <section
-              className="admin-overview-section"
-              aria-labelledby="judges-title"
+            <Section
+              id="judges"
+              title="Judges"
+              description="Scores appear when a judge submits. Drafts on a judge's device aren't counted."
             >
-              <div className="admin-overview-heading">
-                <div>
-                  <h2 id="judges-title">Judges</h2>
-                  <p>
-                    Scores appear when a judge submits. Drafts on a judge's
-                    device aren't counted.
-                  </p>
-                </div>
-              </div>
               {progress === undefined ? (
-                <p className="admin-muted">Loading judges…</p>
+                <p className="admin-subtle">Loading judges…</p>
               ) : progress === null ? (
-                <p className="admin-muted">
+                <p className="admin-subtle">
                   {progressError
                     ? "Judge details couldn't load. The judging progress function may not be deployed to this Convex deployment yet."
                     : "Judge details aren't available."}
                 </p>
               ) : judgeRows.length === 0 ? (
-                <p className="admin-muted">
+                <p className="admin-subtle">
                   No judges have registered. Judges sign in, open the event, and
                   enter the judge code.
                 </p>
               ) : (
-                <div className="admin-judges-table">
-                  <table>
+                <div className="admin-table-wrap admin-judges-table">
+                  <table className="admin-table">
                     <thead>
                       <tr>
                         <th scope="col">Judge</th>
                         <th scope="col">Status</th>
-                        <th scope="col">Scored</th>
+                        <th scope="col" className="admin-num">Scored</th>
                         <th scope="col">Last submit</th>
-                        <th scope="col">
+                        <th scope="col" className="admin-num">
                           <abbr title="Judge's average total compared with the event average">
-                            vs avg
+                            Vs. average
                           </abbr>
                         </th>
                       </tr>
@@ -476,12 +474,9 @@ export function HackathonOverviewTab({
                             )}
                           </td>
                           <td>
-                            <span
-                              className="admin-chip"
-                              data-activity={judge.activity}
-                            >
+                            <Badge tone={ACTIVITY_TONE[judge.activity]}>
                               {ACTIVITY_LABEL[judge.activity]}
-                            </span>
+                            </Badge>
                           </td>
                           <td className="admin-num">
                             {judge.scoredTeamIds.length}
@@ -498,7 +493,7 @@ export function HackathonOverviewTab({
                   </table>
                 </div>
               )}
-            </section>
+            </Section>
           </div>
 
           {readiness.blockers === 0 && (

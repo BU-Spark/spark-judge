@@ -9,6 +9,7 @@ import {
   typicalJudgeCount,
   type ScoreRecord,
 } from "../../../../shared/judgingInsights";
+import { Badge, Button, Field, Notice, Section, inputClass } from "../ui";
 import "../judging/judging.css";
 
 type Basis = "raw" | "normalized";
@@ -83,12 +84,12 @@ function TeamScorecards({
                   ` · range ${Math.min(...totals).toFixed(2)}–${Math.max(...totals).toFixed(2)}`}
               </p>
             </div>
-            <button type="button" className="fi-key" onClick={onClose}>
+            <Button icon="close" onClick={onClose}>
               Close
-            </button>
+            </Button>
           </header>
           {scores.length === 0 ? (
-            <p className="admin-muted">No judge has scored this team yet.</p>
+            <p className="admin-subtle">No judge has scored this team yet.</p>
           ) : (
             <div className="admin-drawer-table">
               <table>
@@ -164,8 +165,6 @@ export function ScoringDashboard({
       maxPoints: number;
     }>;
   };
-  viewMode: "table" | "chart";
-  setViewMode: (mode: "table" | "chart") => void;
 }) {
   const [sortColumn, setSortColumn] = useState<string>("rank");
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
@@ -400,24 +399,17 @@ export function ScoringDashboard({
   const viewLabel = activePrize?.name ?? activeTrack ?? null;
 
   return (
-    <div className="space-y-4">
-      <div className="fi-panel p-6 fi-surface">
-        <div className="admin-scores-head">
-          <div>
-            <h4 className="text-xl fi-zone font-bold fi-ink">Rankings</h4>
-            <p className="mt-1 text-sm fi-muted">
-              {maxTotal
-                ? `Average total out of ${maxTotal}. Judges score each category 1–5; rubric weights set each category's share.`
-                : "Judges score each category 1–5; rubric weights set each category's share."}{" "}
-              Select a team to see every scorecard.
-            </p>
-            {lowCoverage > 0 && (
-              <p className="admin-scores-warning">
-                {lowCoverage} ranked {lowCoverage === 1 ? "team was" : "teams were"} scored by half as many judges as
-                most teams ({target}) or fewer. Treat those ranks with caution.
-              </p>
-            )}
-          </div>
+    <div className="admin-stack">
+      <Section
+        title="Team rankings"
+        description={
+          <>
+            {maxTotal ? `Average total out of ${maxTotal}. ` : ""}
+            Judges score each category out of 5; rubric weights set each category's share. Select a
+            team to see every scorecard.
+          </>
+        }
+        actions={
           <fieldset className="admin-segmented">
             <legend>Rank by</legend>
             <label>
@@ -440,229 +432,245 @@ export function ScoringDashboard({
               <span>Judge-normalized</span>
             </label>
           </fieldset>
-        </div>
-        <div className="admin-score-filters">
-          <label className="admin-score-filter">
-            <span>Show</span>
-            <select value={view} onChange={(event) => changeView(event.target.value)}>
-              <option value="all">All teams</option>
-              {prizeFilters.length > 0 && (
-                <optgroup label="Entered in prize">
-                  {prizeFilters.map((prize) => (
-                    <option key={prize.id} value={`prize:${prize.id}`}>
-                      {prize.name} ({prize.teamIds.length})
-                    </option>
+        }
+      >
+        <div className="admin-stack admin-scores-body">
+          {lowCoverage > 0 && (
+            <Notice tone="warning">
+              {lowCoverage} ranked {lowCoverage === 1 ? "team was" : "teams were"} scored by half as
+              many judges as most teams ({target}) or fewer. Treat those ranks with caution.
+            </Notice>
+          )}
+
+          <div className="admin-score-filters">
+            <Field label="Show" className="admin-score-filter">
+              <select
+                className={inputClass}
+                value={view}
+                onChange={(event) => changeView(event.target.value)}
+              >
+                <option value="all">All teams</option>
+                {prizeFilters.length > 0 && (
+                  <optgroup label="Entered in prize">
+                    {prizeFilters.map((prize) => (
+                      <option key={prize.id} value={`prize:${prize.id}`}>
+                        {prize.name} ({prize.teamIds.length})
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+                {tracks.length > 0 && (
+                  <optgroup label="Track">
+                    {tracks.map((track) => (
+                      <option key={track} value={`track:${track}`}>
+                        {track}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+              </select>
+            </Field>
+            {scores.categories.length > 1 && (
+              <fieldset className="admin-score-categories">
+                <legend>Count categories</legend>
+                {scores.categories.map((name) => {
+                  const checked = !excluded.has(name);
+                  return (
+                    <label key={name}>
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        // At least one category has to stay in the total.
+                        disabled={checked && includedCategories.length === 1}
+                        onChange={() => toggleCategory(name)}
+                      />
+                      <span>{name}</span>
+                    </label>
+                  );
+                })}
+              </fieldset>
+            )}
+          </div>
+
+          {(filtered || customCategories) && (
+            <Notice
+              tone="warning"
+              actions={
+                <Button size="sm" onClick={resetView}>
+                  Reset view
+                </Button>
+              }
+            >
+              <span role="status">
+                Showing {visibleRankings.length} of {scores.teamRankings.length} teams
+                {viewLabel ? ` in ${viewLabel}` : ""}
+                {customCategories &&
+                  ` · ${includedCategories.length} of ${scores.categories.length} categories${
+                    categoriesFromPrize ? " (set by this prize)" : ""
+                  }`}
+                {" · "}ranks are within this view, not official.
+              </span>
+            </Notice>
+          )}
+
+          {basis === "normalized" && (
+            <p className="admin-subtle">
+              Each judge's totals are compared with that judge's own average, so a harsh or generous
+              judge doesn't decide a rank. Judges who scored only one team are left out. Arrows show
+              movement from the raw ranking. Raw averages remain the official default.
+            </p>
+          )}
+
+          <div className="admin-table-wrap admin-scores-table">
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th aria-sort={ariaSort("rank")}>
+                    <button type="button" onClick={() => handleSort("rank")}>
+                      Rank <SortIcon column="rank" />
+                    </button>
+                  </th>
+                  <th aria-sort={ariaSort("name")}>
+                    <button type="button" onClick={() => handleSort("name")}>
+                      Team <SortIcon column="name" />
+                    </button>
+                  </th>
+                  <th aria-sort={ariaSort("averageScore")} className="admin-num">
+                    <button type="button" onClick={() => handleSort("averageScore")}>
+                      Avg{maxTotal ? ` / ${maxTotal}` : ""} <SortIcon column="averageScore" />
+                    </button>
+                  </th>
+                  {basis === "normalized" && (
+                    <th aria-sort={ariaSort("normalized")} className="admin-num">
+                      <button type="button" onClick={() => handleSort("normalized")}>
+                        Normalized <SortIcon column="normalized" />
+                      </button>
+                    </th>
+                  )}
+                  <th aria-sort={ariaSort("judges")} className="admin-num">
+                    <button type="button" onClick={() => handleSort("judges")}>
+                      Judges <SortIcon column="judges" />
+                    </button>
+                  </th>
+                  {includedCategories.map((cat) => (
+                    <th key={cat} aria-sort={ariaSort(cat)} className="admin-num">
+                      <button type="button" onClick={() => handleSort(cat)}>
+                        <span className="admin-scores-category">{cat}</span>
+                        {rubricByCategory.has(cat) && (
+                          <span>{formatRubricPercent(rubricByCategory.get(cat)!.percent)}</span>
+                        )}
+                        <SortIcon column={cat} />
+                      </button>
+                    </th>
                   ))}
-                </optgroup>
-              )}
-              {tracks.length > 0 && (
-                <optgroup label="Track">
-                  {tracks.map((track) => (
-                    <option key={track} value={`track:${track}`}>
-                      {track}
-                    </option>
-                  ))}
-                </optgroup>
-              )}
-            </select>
-          </label>
-          {scores.categories.length > 1 && (
-            <fieldset className="admin-score-categories">
-              <legend>Count categories</legend>
-              {scores.categories.map((name) => {
-                const checked = !excluded.has(name);
-                return (
-                  <label key={name}>
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      // At least one category has to stay in the total.
-                      disabled={checked && includedCategories.length === 1}
-                      onChange={() => toggleCategory(name)}
-                    />
-                    <span>{name}</span>
-                  </label>
-                );
-              })}
-            </fieldset>
+                </tr>
+              </thead>
+              <tbody>
+                {sortedRankings.map((ranking) => {
+                  const id = String(ranking.team._id);
+                  const rank = ranks.get(id);
+                  const rawRank = rawRanks.get(id);
+                  const move =
+                    basis === "normalized" && rank !== undefined && rawRank !== undefined
+                      ? rawRank - rank
+                      : 0;
+                  const coverage =
+                    ranking.judgeCount === 0
+                      ? "none"
+                      : ranking.judgeCount === 1
+                        ? "single"
+                        : ranking.judgeCount <= target / 2
+                          ? "low"
+                          : "met";
+                  const norm = normalized.get(id);
+                  return (
+                    <tr key={id} data-hidden={ranking.team.hidden ? "true" : undefined}>
+                      <td className="admin-rank-cell">
+                        {ranking.team.hidden ? (
+                          <span>Hidden</span>
+                        ) : rank !== undefined ? (
+                          <>
+                            <span>{`#${rank}`}</span>
+                            {tied.has(id) && <Badge>Tied</Badge>}
+                            {Math.abs(move) >= 2 && (
+                              <span
+                                className="admin-move"
+                                data-direction={move > 0 ? "up" : "down"}
+                                title={`Raw rank #${rawRank}`}
+                              >
+                                {move > 0 ? `▲${move}` : `▼${-move}`}
+                              </span>
+                            )}
+                          </>
+                        ) : (
+                          <span>Unranked</span>
+                        )}
+                      </td>
+                      <td>
+                        <button
+                          type="button"
+                          className="admin-team-link"
+                          onClick={() => setOpenTeamId(id)}
+                        >
+                          {ranking.team.name}
+                        </button>
+                      </td>
+                      <td className="admin-num">{ranking.averageScore.toFixed(2)}</td>
+                      {basis === "normalized" && (
+                        <td className="admin-num">
+                          {norm?.value !== null && norm?.value !== undefined
+                            ? formatSigned(norm.value)
+                            : "—"}
+                        </td>
+                      )}
+                      <td className="admin-num">
+                        <span className="admin-coverage-cell" data-coverage={coverage}>
+                          {ranking.judgeCount}
+                          {coverage === "single" && <small>Single judge</small>}
+                          {coverage === "low" && <small>Fewer judges</small>}
+                        </span>
+                      </td>
+                      {includedCategories.map((cat) => (
+                        <td key={cat} className="admin-num admin-subtle">
+                          {ranking.categoryAverages?.[cat]?.toFixed(2) || "-"}
+                        </td>
+                      ))}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          {scores.categoryRubric && scores.categoryRubric.length > 0 && (
+            <details className="admin-rubric-details">
+              <summary>Rubric weighting</summary>
+              <p className="admin-subtle">
+                Category opt-outs are neutral and don't reduce a team's total.
+              </p>
+              <ul>
+                {scores.categoryRubric.map((category) => (
+                  <li key={category.name}>
+                    <span>{category.name}</span>
+                    <span className="admin-num">
+                      {formatRubricPercent(category.percent)} · up to{" "}
+                      {category.maxPoints.toFixed(2)} pts
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </details>
           )}
         </div>
-        {(filtered || customCategories) && (
-          <p className="admin-view-summary" role="status">
-            <span>
-              Showing {visibleRankings.length} of {scores.teamRankings.length} teams
-              {viewLabel ? ` in ${viewLabel}` : ""}
-              {customCategories &&
-                ` · ${includedCategories.length} of ${scores.categories.length} categories${
-                  categoriesFromPrize ? " (set by this prize)" : ""
-                }`}
-              {" · "}ranks are within this view, not official.
-            </span>
-            <button type="button" className="admin-link-button" onClick={resetView}>
-              Reset view
-            </button>
-          </p>
-        )}
-
-        {basis === "normalized" && (
-          <p className="admin-scores-note">
-            Each judge's totals are compared with that judge's own average, so a harsh or generous judge
-            doesn't decide a rank. Judges who scored only one team are left out. Arrows show movement
-            from the raw ranking. Raw averages remain the official default.
-          </p>
-        )}
-
-        <div className="admin-scores-table">
-          <table className="min-w-full text-left">
-            <thead>
-              <tr>
-                <th aria-sort={ariaSort("rank")}>
-                  <button type="button" onClick={() => handleSort("rank")}>
-                    Rank <SortIcon column="rank" />
-                  </button>
-                </th>
-                <th aria-sort={ariaSort("name")}>
-                  <button type="button" onClick={() => handleSort("name")}>
-                    Team Name <SortIcon column="name" />
-                  </button>
-                </th>
-                <th aria-sort={ariaSort("averageScore")}>
-                  <button type="button" onClick={() => handleSort("averageScore")}>
-                    Avg{maxTotal ? ` / ${maxTotal}` : ""} <SortIcon column="averageScore" />
-                  </button>
-                </th>
-                {basis === "normalized" && (
-                  <th aria-sort={ariaSort("normalized")}>
-                    <button type="button" onClick={() => handleSort("normalized")}>
-                      Normalized <SortIcon column="normalized" />
-                    </button>
-                  </th>
-                )}
-                <th aria-sort={ariaSort("judges")}>
-                  <button type="button" onClick={() => handleSort("judges")}>
-                    Judges <SortIcon column="judges" />
-                  </button>
-                </th>
-                {includedCategories.map((cat) => (
-                  <th key={cat} aria-sort={ariaSort(cat)}>
-                    <button type="button" onClick={() => handleSort(cat)}>
-                      <span className="block fi-ink">{cat}</span>
-                      {rubricByCategory.has(cat) && (
-                        <span className="block fi-muted">
-                          {formatRubricPercent(rubricByCategory.get(cat)!.percent)}
-                        </span>
-                      )}
-                      <SortIcon column={cat} />
-                    </button>
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {sortedRankings.map((ranking) => {
-                const id = String(ranking.team._id);
-                const rank = ranks.get(id);
-                const rawRank = rawRanks.get(id);
-                const move =
-                  basis === "normalized" && rank !== undefined && rawRank !== undefined
-                    ? rawRank - rank
-                    : 0;
-                const coverage =
-                  ranking.judgeCount === 0
-                    ? "none"
-                    : ranking.judgeCount === 1
-                      ? "single"
-                      : ranking.judgeCount <= target / 2
-                        ? "low"
-                        : "met";
-                const norm = normalized.get(id);
-                return (
-                  <tr key={id} data-hidden={ranking.team.hidden ? "true" : undefined}>
-                    <td className="admin-rank-cell">
-                      {ranking.team.hidden ? (
-                        <span>Hidden</span>
-                      ) : rank !== undefined ? (
-                        <>
-                          <span>{`#${rank}`}</span>
-                          {tied.has(id) && <span className="admin-chip">Tied</span>}
-                          {Math.abs(move) >= 2 && (
-                            <span
-                              className="admin-move"
-                              data-direction={move > 0 ? "up" : "down"}
-                              title={`Raw rank #${rawRank}`}
-                            >
-                              {move > 0 ? `▲${move}` : `▼${-move}`}
-                            </span>
-                          )}
-                        </>
-                      ) : (
-                        <span>Unranked</span>
-                      )}
-                    </td>
-                    <td>
-                      <button
-                        type="button"
-                        className="admin-team-link"
-                        onClick={() => setOpenTeamId(id)}
-                      >
-                        {ranking.team.name}
-                      </button>
-                    </td>
-                    <td className="admin-num">{ranking.averageScore.toFixed(2)}</td>
-                    {basis === "normalized" && (
-                      <td className="admin-num">
-                        {norm?.value !== null && norm?.value !== undefined
-                          ? formatSigned(norm.value)
-                          : "—"}
-                      </td>
-                    )}
-                    <td className="admin-num">
-                      <span className="admin-coverage-cell" data-coverage={coverage}>
-                        {ranking.judgeCount}
-                        {coverage === "single" && <small>Single judge</small>}
-                        {coverage === "low" && <small>Fewer judges</small>}
-                      </span>
-                    </td>
-                    {includedCategories.map((cat) => (
-                      <td key={cat} className="admin-num fi-muted">
-                        {ranking.categoryAverages?.[cat]?.toFixed(2) || "-"}
-                      </td>
-                    ))}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-
-        {scores.categoryRubric && scores.categoryRubric.length > 0 && (
-          <details className="admin-rubric-details">
-            <summary>Rubric weighting</summary>
-            <p className="text-xs fi-muted">Category opt-outs are neutral and don't reduce a team's total.</p>
-            <ul>
-              {scores.categoryRubric.map((category) => (
-                <li key={category.name}>
-                  <span>{category.name}</span>
-                  <span className="admin-num">
-                    {formatRubricPercent(category.percent)} · up to {category.maxPoints.toFixed(2)} pts
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </details>
-        )}
-      </div>
+      </Section>
 
       {leniency.length > 0 && (
-        <section className="fi-panel p-6 fi-surface admin-calibration" aria-labelledby="calibration-title">
-          <h4 id="calibration-title" className="text-lg fi-zone font-bold fi-ink">
-            Judge calibration
-          </h4>
-          <p className="mt-1 text-sm fi-muted">
-            Each judge's average total compared with the event average. Large gaps mean a judge's teams
-            are helped or hurt by who judged them; compare with the normalized ranking.
-          </p>
-          <ul>
+        <Section
+          id="judge-calibration"
+          title="Judge calibration"
+          description="Each judge's average total compared with the event average. Large gaps mean a judge's teams are helped or hurt by who judged them; compare with the judge-normalized ranking."
+        >
+          <ul className="admin-calibration">
             {leniency.map((row) => (
               <li key={row.judgeId}>
                 <span className="admin-calibration-name">
@@ -681,7 +689,7 @@ export function ScoringDashboard({
               </li>
             ))}
           </ul>
-        </section>
+        </Section>
       )}
 
       <TeamScorecards

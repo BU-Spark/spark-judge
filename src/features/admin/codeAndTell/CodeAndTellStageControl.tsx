@@ -1,62 +1,93 @@
-import { useMutation, useQuery } from "convex/react";
+import { useMutation } from "convex/react";
 import { useState } from "react";
+import { toast } from "sonner";
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import { errorMessage } from "../../../lib/operationOutcome";
-import {
-  codeAndTellPhase,
-  type CodeAndTellPhase,
-} from "../../../../convex/codeAndTellPhase";
+import { codeAndTellPhase, type CodeAndTellPhase } from "../../../../convex/codeAndTellPhase";
+import { Button, Notice } from "../ui";
 
+const STAGES: Array<{ id: CodeAndTellPhase; label: string; detail: string }> = [
+  { id: "submissions", label: "Submissions", detail: "People can add and edit projects." },
+  { id: "presentations", label: "Presentations", detail: "Projects are frozen while teams present." },
+  { id: "voting", label: "Voting", detail: "Signed-in attendees rank their favorites." },
+  { id: "closed", label: "Closed", detail: "Ballots are final. Choose and publish the winner." },
+];
+
+/**
+ * What participants can do right now. The organizer moves the stage by hand;
+ * the event dates only place the event on the public calendar.
+ */
 export function CodeAndTellStageControl({
-  eventId,
+  event,
 }: {
-  eventId: Id<"events">;
+  event: {
+    _id: Id<"events">;
+    codeAndTellPhase?: CodeAndTellPhase;
+    status: "upcoming" | "active" | "past";
+    resultsReleased?: boolean;
+  };
 }) {
-  const event = useQuery(api.events.getEvent, { eventId });
   const setPhase = useMutation(api.codeAndTell.setPhase);
-  const [pending, setPending] = useState(false);
+  const [pending, setPending] = useState<CodeAndTellPhase | null>(null);
   const [error, setError] = useState("");
-  if (!event || event.mode !== "code_and_tell") return null;
+  const current = codeAndTellPhase(event);
+  const currentIndex = STAGES.findIndex((stage) => stage.id === current);
+  const locked = !!event.resultsReleased;
+
+  const move = async (phase: CodeAndTellPhase) => {
+    setPending(phase);
+    setError("");
+    try {
+      await setPhase({ eventId: event._id, phase });
+      toast.success(`Stage set to ${STAGES.find((stage) => stage.id === phase)?.label.toLowerCase()}`);
+    } catch (err) {
+      setError(errorMessage(err, "Couldn't change the stage. Try again."));
+    } finally {
+      setPending(null);
+    }
+  };
+
+  const next = STAGES[currentIndex + 1];
+
   return (
-    <section className="fi-panel p-4">
-      <label className="font-semibold">
-        Participant stage{" "}
-        <select
-          className="ml-3 p-2 border rounded"
-          aria-label="Participant stage"
-          disabled={pending || event.resultsReleased}
-          value={codeAndTellPhase(event)}
-          onChange={async (e) => {
-            const phase = e.target.value as CodeAndTellPhase;
-            setPending(true);
-            setError("");
-            try {
-              await setPhase({ eventId, phase });
-            } catch (error) {
-              setError(errorMessage(error, "Could not change stage"));
-            } finally {
-              setPending(false);
-            }
-          }}
-        >
-          <option value="submissions">Submissions open</option>
-          <option value="presentations">
-            Presentations · submissions closed
-          </option>
-          <option value="voting">Voting open</option>
-          <option value="closed">Voting closed · results pending</option>
-        </select>
-      </label>
-      <p className="text-sm mt-2">
-        You control these stages. Dates won’t advance them after you choose a
-        stage. Close voting before confirming the winner and releasing results.
-      </p>
-      {error && (
-        <p role="alert" className="text-red-700 mt-2">
-          {error}
+    <div className="admin-stage">
+      <ol className="admin-stage-steps" aria-label="Participant stage">
+        {STAGES.map((stage, index) => {
+          const state = index < currentIndex ? "done" : index === currentIndex ? "current" : "todo";
+          return (
+            <li key={stage.id} data-state={state}>
+              <button
+                type="button"
+                aria-current={state === "current" ? "step" : undefined}
+                disabled={locked || state === "current" || pending !== null}
+                onClick={() => void move(stage.id)}
+              >
+                <span className="admin-stage-index" aria-hidden="true">
+                  {index + 1}
+                </span>
+                <span>
+                  <span className="admin-stage-label">{stage.label}</span>
+                  <span className="admin-stage-detail">{stage.detail}</span>
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+      <div className="admin-row">
+        {next && !locked && (
+          <Button variant="primary" busy={pending === next.id} busyLabel="Moving…" onClick={() => void move(next.id)}>
+            {next.id === "closed" ? "Close voting" : `Start ${next.label.toLowerCase()}`}
+          </Button>
+        )}
+        <p className="admin-subtle">
+          {locked
+            ? "Results are published, so the stage can't change."
+            : "You move the stage; event dates don't change it."}
         </p>
-      )}
-    </section>
+      </div>
+      {error && <Notice tone="danger">{error}</Notice>}
+    </div>
   );
 }

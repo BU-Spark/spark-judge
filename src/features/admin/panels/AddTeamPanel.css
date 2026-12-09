@@ -1,0 +1,21 @@
+/* Team editor and import panes. Colors come from admin.css tokens only. */
+.admin-team-fieldset { min-width: 0; border: 0; padding: 0; margin: 0; }
+.admin-team-fieldset > legend { padding: 0; margin-bottom: 8px; font-size: 14px; font-weight: 500; color: var(--admin-ink); }
+
+.admin-prize-list {
+  max-height: 16rem;
+  overflow-y: auto;
+  border: 1px solid var(--admin-line);
+  border-radius: var(--admin-radius-control);
+  background: var(--admin-paper);
+}
+.admin-prize-list > li { padding: 12px 14px; border-top: 1px solid var(--admin-line); }
+.admin-prize-list > li:first-child { border-top: 0; }
+.admin-prize-list > li[data-checked] { background: var(--admin-selected); }
+.admin-prize-list > li.admin-prize-empty { color: var(--admin-muted); font-size: 14px; }
+.admin-prize-list .admin-check label { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+
+.admin-import-group + .admin-import-group { margin-top: 12px; }
+.admin-import-group-title { font-weight: 600; font-size: 14px; }
+.admin-import-group ul { margin-top: 4px; padding-left: 20px; list-style: disc; }
+.admin-import-group li + li { margin-top: 2px; }

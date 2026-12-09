@@ -1,0 +1,27 @@
+/*
+ * Shared by the three winner editors (prize, Demo Day, Code & Tell).
+ * Layout and list styles come from admin-winner-* / admin-candidate-* in
+ * results.css; controls come from the admin design system.
+ */
+
+/* Phones pick the award from a select instead of the sidebar (sidebar hides at 700px in results.css). */
+.admin-field.admin-winner-award-select { display: none; }
+@media (max-width: 700px) {
+  .admin-field.admin-winner-award-select { display: flex; }
+}
+
+.admin-winner-selection { margin-top: 4px; font-size: 14px; color: var(--admin-muted); }
+.admin-winner-selection strong { font-weight: 600; color: var(--admin-ink); }
+
+.admin-winner-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--admin-line);
+}
+.admin-winner-footer-status { margin-right: auto; font-size: 14px; color: var(--admin-muted); }
+.admin-winner-footer-status[data-dirty="true"] { color: var(--admin-warn-ink); }

@@ -1,13 +1,10 @@
-import { Navigate, useNavigate, useParams } from "react-router-dom";
+import { Navigate, useParams } from "react-router-dom";
 import type { Id } from "../../../../convex/_generated/dataModel";
-import { EventManagementModal } from "../legacy/AdminLegacy";
-import { useEventWorkspaceState } from "../hooks/useEventWorkspaceState";
 import { UnavailablePage, isConvexIdShape } from "../../../components/RouteFallbacks";
+import { EventWorkspace } from "../workspace/EventWorkspace";
 
 export function AdminEventRoute() {
-  const navigate = useNavigate();
   const { eventId } = useParams<{ eventId: string }>();
-  const { tab, scoresView, setTab, setScoresView } = useEventWorkspaceState();
 
   if (!eventId) {
     return <Navigate to="/admin" replace />;
@@ -24,15 +21,5 @@ export function AdminEventRoute() {
     );
   }
 
-  return (
-    <EventManagementModal
-      eventId={eventId as Id<"events">}
-      onClose={() => void navigate("/admin")}
-      layout="page"
-      initialTab={tab}
-      onTabChange={setTab}
-      scoresView={scoresView}
-      onScoresViewChange={setScoresView}
-    />
-  );
+  return <EventWorkspace key={eventId} eventId={eventId as Id<"events">} />;
 }

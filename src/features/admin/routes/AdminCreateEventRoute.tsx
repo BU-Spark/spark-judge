@@ -1,16 +1,22 @@
-import { useNavigate } from "react-router-dom";
-import { CreateEventWorkspace } from "../legacy/AdminLegacy";
+import { Link } from "react-router-dom";
+import { Icon } from "../ui";
+import { CreateEventForm } from "../workspace/CreateEventForm";
+import "../workspace/workspace.css";
 
 export function AdminCreateEventRoute() {
-  const navigate = useNavigate();
-
   return (
-    <div className="h-full min-h-0 overflow-auto pr-1">
-      <div className="mb-4">
-        <h1 className="text-2xl fi-zone font-bold fi-ink">Create Event</h1>
-        <p className="text-sm fi-muted">Set up event details, team model, and scoring rules.</p>
+    <div className="admin-workspace">
+      <Link to="/admin" className="admin-back-link">
+        <Icon name="arrowLeft" size={16} />
+        All events
+      </Link>
+      <div className="admin-page-heading">
+        <div>
+          <h1>New event</h1>
+          <p>Choose a format and dates. You'll set up the rest in the event's settings.</p>
+        </div>
       </div>
-      <CreateEventWorkspace onClose={() => void navigate("/admin")} />
+      <CreateEventForm />
     </div>
   );
 }

@@ -46,7 +46,8 @@ This contract supersedes the previous Open House mode fields and Field Instrumen
 - `event-stage.css` translates event entry while retaining format-specific compositions.
 - `participation.css` translates judging queues, rubric scoring and review, Demo Day browsing, and the shared ballot primitives.
 - `TeamPage.tsx` and `TeamPage.fi.css` own the full project presentation.
-- `admin.fi.css` supplies the initial compact admin treatment. Deeper admin layouts and dedicated submission/judge-code form refinements remain subsequent passes.
+- `src/features/admin/admin.css` is the admin design system: tokens, buttons, fields, sections, badges, notices, stats, segmented controls, tables, menus, and the confirm dialog. Screens compose the components in `src/features/admin/ui/` (`Button`, `Field`, `Checkbox`, `NumberInput`, `Section`, `Badge`, `Notice`, `Stats`, `Segmented`, `Menu`, `Icon`) and add only layout CSS next to the screen. Admin code doesn't use `fi-*` classes, Tailwind palette colors, or inline `<svg>` icons.
+- The event workspace has four sections for every format: Overview, Teams/Projects, Results (Rankings and Winners), and Settings (one form, one save bar). Old `?tab=` links are rewritten to these.
 
 Keep the existing mode-specific behavior, access checks, event locks, quotas, draft persistence, and result-release rules. A styling change does not authorize changing competition rules or publishing results.
 

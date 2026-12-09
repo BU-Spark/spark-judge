@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import "../../features/admin/admin.css";
 
 /**
  * Modal confirmation built on <dialog> so focus trapping and Escape come from
@@ -67,7 +68,7 @@ export function ConfirmDialog({
         <h2 id={titleId}>{title}</h2>
         {children && <div className="admin-confirm-body">{children}</div>}
         {confirmText && (
-          <label htmlFor={inputId} className="admin-search admin-confirm-type">
+          <label htmlFor={inputId} className="admin-confirm-type">
             Type <strong>{confirmText}</strong> to confirm
             <input
               id={inputId}
@@ -79,12 +80,13 @@ export function ConfirmDialog({
           </label>
         )}
         <div className="admin-confirm-actions">
-          <button type="button" className="fi-key" onClick={onCancel} disabled={busy}>
+          <button type="button" className="admin-button" data-variant="ghost" onClick={onCancel} disabled={busy}>
             {cancelLabel}
           </button>
           <button
             type="submit"
-            className={tone === "danger" ? "fi-transport admin-danger-button" : "fi-transport"}
+            className={tone === "danger" ? "admin-button admin-button-destructive" : "admin-button"}
+            data-variant="primary"
             disabled={!matches || busy}
           >
             {busy ? "Working…" : confirmLabel}

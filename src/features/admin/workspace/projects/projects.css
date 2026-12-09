@@ -1,0 +1,36 @@
+.admin-projects { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-items: start; }
+@media (min-width: 1100px) {
+  .admin-projects[data-editing="true"] { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); }
+  .admin-projects-editor { position: sticky; top: 16px; max-height: calc(100dvh - 32px); overflow-y: auto; }
+}
+/* On narrow screens the editor comes first so it's visible after tapping a row. */
+@media (max-width: 1099px) {
+  .admin-projects-editor { order: -1; }
+}
+.admin-projects-list { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.admin-projects-toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+.admin-projects-search { flex: 1 1 240px; max-width: 420px; }
+.admin-team-list { border-top: 1px solid var(--admin-line); }
+.admin-team-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 8px 14px 12px;
+  border-bottom: 1px solid var(--admin-line);
+  border-left: 3px solid transparent;
+}
+.admin-team-list li:hover { background: var(--admin-hover); }
+.admin-team-list li[data-selected] { background: var(--admin-selected); border-left-color: var(--admin-teal); }
+.admin-team-list li[data-hidden] .admin-team-name { color: var(--admin-muted); }
+.admin-team-main { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.admin-team-name {
+  min-height: 32px;
+  text-align: left;
+  font-weight: 600;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+  text-underline-offset: 4px;
+}
+.admin-team-name:hover { text-decoration: underline; }
+.admin-team-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.admin-team-people { flex-basis: 100%; font-size: 14px; color: var(--admin-muted); overflow-wrap: anywhere; }

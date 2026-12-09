@@ -6,6 +6,17 @@ import { toast } from "sonner";
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import { formatDateTime } from "../../../lib/utils";
+import {
+  Badge,
+  Button,
+  Checkbox,
+  Field,
+  Notice,
+  Section,
+  Stats,
+  inputClass,
+} from "../ui";
+import "./DemoDaySetupPanel.css";
 
 type ImportPreview = {
   success: boolean;
@@ -159,32 +170,6 @@ function scoreTeamForBoardRow(row: BoardUnmatchedRow, team: TeamOption) {
   return score;
 }
 
-function CountPill({
-  label,
-  value,
-  tone = "neutral",
-}: {
-  label: string;
-  value: number | string;
-  tone?: "neutral" | "good" | "warn" | "pink";
-}) {
-  const className =
-    tone === "good"
-      ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-700 "
-      : tone === "warn"
-        ? "border-amber-500/25 bg-amber-500/10 text-amber-700 "
-        : tone === "pink"
-          ? "border-pink-500/25 bg-pink-500/10 text-pink-700 "
-          : "border-border bg-muted/30 fi-ink";
-
-  return (
-    <div className={`rounded-lg border px-3 py-2 ${className}`}>
-      <p className="text-[11px] uppercase tracking-wide opacity-75">{label}</p>
-      <p className="text-lg font-semibold leading-tight">{value}</p>
-    </div>
-  );
-}
-
 function PreviewList({
   title,
   items,
@@ -194,40 +179,76 @@ function PreviewList({
 }) {
   if (items.length === 0) return null;
   return (
-    <div className="rounded-lg border border-border fi-surface">
-      <div className="border-b border-border px-3 py-2 text-xs font-semibold uppercase tracking-wide fi-muted">
+    <div className="admin-setup-group">
+      <h4 className="admin-setup-subhead">
         {title}
-      </div>
-      <div className="divide-y divide-border">
+        <span className="admin-count">{items.length}</span>
+      </h4>
+      <ul className="admin-setup-list">
         {items.slice(0, 5).map((item) => (
-          <div
-            key={`${item.action}-${item.projectInstance}`}
-            className="px-3 py-2"
-          >
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-medium fi-ink">{item.name}</span>
-              {item.courseCode && (
-                <span className="rounded bg-pink-500/10 px-2 py-0.5 text-xs text-pink-600 ">
-                  {item.courseCode}
-                </span>
-              )}
-              <span className="text-xs fi-muted">
+          <li key={`${item.action}-${item.projectInstance}`}>
+            <div className="admin-row">
+              <span className="admin-setup-title">{item.name}</span>
+              {item.courseCode && <Badge>{item.courseCode}</Badge>}
+              <span className="admin-setup-meta">
                 {item.memberCount} member{item.memberCount === 1 ? "" : "s"}
               </span>
             </div>
-            <p className="mt-1 text-xs fi-muted">
+            <p className="admin-setup-meta mt-1">
               {item.projectInstance}
               {item.changes.length > 0 ? ` · ${item.changes.join(", ")}` : ""}
             </p>
-          </div>
+          </li>
         ))}
-        {items.length > 5 && (
-          <div className="px-3 py-2 text-xs fi-muted">
-            {items.length - 5} more not shown
-          </div>
-        )}
-      </div>
+      </ul>
+      {items.length > 5 && (
+        <p className="admin-setup-meta">{items.length - 5} more not shown</p>
+      )}
     </div>
+  );
+}
+
+function CsvFileRow({
+  label,
+  fileName,
+  optional,
+  onFile,
+}: {
+  label: string;
+  fileName: string;
+  optional?: boolean;
+  onFile: (file: File | undefined) => void;
+}) {
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  return (
+    <li className="flex flex-wrap items-center justify-between gap-3">
+      <div className="min-w-0">
+        <p className="admin-setup-title">
+          {label}
+          {optional && <span className="admin-field-optional"> Optional</span>}
+        </p>
+        <p className="admin-setup-meta truncate">
+          {fileName || "No file chosen"}
+        </p>
+      </div>
+      <input
+        ref={inputRef}
+        type="file"
+        accept=".csv,text/csv"
+        className="hidden"
+        tabIndex={-1}
+        aria-hidden="true"
+        onChange={(e) => onFile(e.target.files?.[0])}
+      />
+      <Button
+        size="sm"
+        icon="upload"
+        aria-label={`Choose file for ${label}`}
+        onClick={() => inputRef.current?.click()}
+      >
+        Choose file
+      </Button>
+    </li>
   );
 }
 
@@ -278,76 +299,65 @@ function TeamMatchPicker({
   }, [query, row, teams]);
 
   return (
-    <div className="space-y-2">
-      <div className="flex items-center justify-between gap-3">
-        <label className="text-xs font-semibold uppercase tracking-wide fi-muted">
-          Match to app team
-        </label>
-        {selectedTeam && (
-          <button
-            type="button"
-            onClick={() => onSelect("")}
-            className="text-xs font-medium fi-muted hover:fi-ink"
-          >
-            Clear
-          </button>
-        )}
-      </div>
-      <input
-        value={query}
-        onChange={(event) => onQueryChange(event.target.value)}
-        className="input h-9 w-full text-sm"
-        placeholder="Search imported teams..."
-      />
-      <div className="max-h-48 overflow-y-auto rounded-lg border border-border fi-surface">
-        {candidates.length === 0 ? (
-          <div className="px-3 py-3 text-xs fi-muted">
-            No imported teams match that search.
-          </div>
-        ) : (
-          candidates.map(({ team, score }) => {
+    <div className="admin-setup-group">
+      <Field label="Match to a project">
+        <input
+          type="search"
+          value={query}
+          onChange={(event) => onQueryChange(event.target.value)}
+          className={inputClass}
+          placeholder="Search projects"
+        />
+      </Field>
+      {candidates.length === 0 ? (
+        <p className="admin-subtle">No projects match that search.</p>
+      ) : (
+        <ul className="admin-setup-options">
+          {candidates.map(({ team, score }) => {
             const selected = team._id === selectedTeamId;
             return (
-              <button
-                key={team._id}
-                type="button"
-                onClick={() => onSelect(team._id)}
-                className={`flex w-full items-start justify-between gap-3 border-b border-border px-3 py-2 text-left text-sm last:border-b-0 hover:bg-muted/40 focus:outline-none focus:ring-2 focus:ring-pink-500/40 ${
-                  selected ? "bg-pink-500/10" : "fi-surface"
-                }`}
-              >
-                <span className="min-w-0">
-                  <span className="block truncate font-medium fi-ink">
-                    {team.name}
-                  </span>
-                  <span className="mt-0.5 block truncate text-xs fi-muted">
-                    {[
-                      team.courseCode,
-                      team.demoDayProjectInstance,
-                      team.demoDayRound && team.demoDayBoardNumber
-                        ? `currently ${team.demoDayRound}/${team.demoDayBoardNumber}`
-                        : "",
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </span>
-                </span>
-                <span
-                  className={`rounded px-2 py-0.5 text-[11px] font-medium ${
-                    selected
-                      ? "bg-pink-500/15 text-pink-700 "
-                      : score > 0
-                        ? "bg-emerald-500/10 text-emerald-700 "
-                        : "bg-muted fi-muted"
-                  }`}
+              <li key={team._id}>
+                <button
+                  type="button"
+                  className="admin-setup-option"
+                  aria-pressed={selected}
+                  onClick={() => onSelect(team._id)}
                 >
-                  {selected ? "selected" : score > 0 ? "suggested" : "manual"}
-                </span>
-              </button>
+                  <span className="min-w-0">
+                    <span className="admin-setup-title block truncate">
+                      {team.name}
+                    </span>
+                    <span className="admin-setup-meta block truncate">
+                      {[
+                        team.courseCode,
+                        team.demoDayProjectInstance,
+                        team.demoDayRound && team.demoDayBoardNumber
+                          ? `now round ${team.demoDayRound}, board ${team.demoDayBoardNumber}`
+                          : "",
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </span>
+                  </span>
+                  {selected ? (
+                    <Badge tone="success">Selected</Badge>
+                  ) : score > 0 ? (
+                    <Badge tone="info">Suggested</Badge>
+                  ) : null}
+                </button>
+              </li>
             );
-          })
-        )}
-      </div>
+          })}
+        </ul>
+      )}
+      {selectedTeam && (
+        <div className="admin-row">
+          <span className="admin-subtle">Matched to {selectedTeam.name}</span>
+          <Button size="sm" variant="ghost" onClick={() => onSelect("")}>
+            Clear match
+          </Button>
+        </div>
+      )}
     </div>
   );
 }
@@ -372,11 +382,6 @@ export function DemoDaySetupPanel({
   const applyBoardCsv = useAction(api.demoDayImport.applyBoardAssignmentCsv);
   const updateEventCourseCodes = useMutation(api.events.updateEventCourseCodes);
 
-  const assignmentsInputRef = useRef<HTMLInputElement | null>(null);
-  const projectInstancesInputRef = useRef<HTMLInputElement | null>(null);
-  const projectsInputRef = useRef<HTMLInputElement | null>(null);
-  const boardInputRef = useRef<HTMLInputElement | null>(null);
-
   const [loadingSemesters, setLoadingSemesters] = useState(false);
   const [semesterStatus, setSemesterStatus] = useState<{
     configured: boolean;
@@ -393,14 +398,18 @@ export function DemoDaySetupPanel({
   const [importPreview, setImportPreview] = useState<ImportPreview | null>(
     null,
   );
-  const [importBusy, setImportBusy] = useState(false);
+  const [importBusy, setImportBusy] = useState<"preview" | "apply" | null>(
+    null,
+  );
   const [courseInput, setCourseInput] = useState("");
   const [courseBusy, setCourseBusy] = useState(false);
 
   const [boardCsv, setBoardCsv] = useState("");
   const [boardFileName, setBoardFileName] = useState("");
   const [boardPreview, setBoardPreview] = useState<BoardPreview | null>(null);
-  const [boardBusy, setBoardBusy] = useState(false);
+  const [boardBusy, setBoardBusy] = useState<"preview" | "apply" | null>(
+    null,
+  );
   const [manualBoardMatches, setManualBoardMatches] = useState<
     Record<string, Id<"teams"> | "">
   >({});
@@ -441,9 +450,6 @@ export function DemoDaySetupPanel({
   ).length;
   const missingBoardCount = visibleTeams.filter(
     (team: any) => !team.demoDayRound || !team.demoDayBoardNumber,
-  ).length;
-  const sourceKeyedCount = visibleTeams.filter(
-    (team: any) => !!team.demoDayProjectInstance,
   ).length;
   const configuredCourseCodes = useMemo(
     () =>
@@ -609,7 +615,7 @@ export function DemoDaySetupPanel({
       return;
     }
 
-    setImportBusy(true);
+    setImportBusy("preview");
     try {
       const result = (await previewImport(importArgs())) as ImportPreview;
       setImportPreview(result);
@@ -621,14 +627,14 @@ export function DemoDaySetupPanel({
     } catch (error: any) {
       toast.error(errorMessage(error, "Import preview failed."));
     } finally {
-      setImportBusy(false);
+      setImportBusy(null);
     }
   };
 
   const handleApplyImport = async () => {
     if (!importPreview?.success) return;
 
-    setImportBusy(true);
+    setImportBusy("apply");
     try {
       const result = (await applyImport(importArgs())) as ImportPreview;
       setImportPreview(result);
@@ -642,7 +648,7 @@ export function DemoDaySetupPanel({
     } catch (error: any) {
       toast.error(errorMessage(error, "Import failed."));
     } finally {
-      setImportBusy(false);
+      setImportBusy(null);
     }
   };
 
@@ -652,7 +658,7 @@ export function DemoDaySetupPanel({
       return;
     }
 
-    setBoardBusy(true);
+    setBoardBusy("preview");
     try {
       const result = (await previewBoardCsv({
         eventId,
@@ -668,14 +674,14 @@ export function DemoDaySetupPanel({
     } catch (error: any) {
       toast.error(errorMessage(error, "Board preview failed."));
     } finally {
-      setBoardBusy(false);
+      setBoardBusy(null);
     }
   };
 
   const handleApplyBoardCsv = async () => {
     if (!canApplyBoards || !boardCsv) return;
 
-    setBoardBusy(true);
+    setBoardBusy("apply");
     try {
       const result = (await applyBoardCsv({
         eventId,
@@ -694,116 +700,261 @@ export function DemoDaySetupPanel({
     } catch (error: any) {
       toast.error(errorMessage(error, "Board assignment import failed."));
     } finally {
-      setBoardBusy(false);
+      setBoardBusy(null);
     }
   };
 
+
+  const semesterHint = semesterStatus?.configured
+    ? "Loaded from Airtable."
+    : semesterStatus
+      ? "Airtable isn't connected. Type the semester and upload the CSV files below."
+      : loadingSemesters
+        ? "Checking Airtable…"
+        : undefined;
+
   return (
-    <div className="space-y-5">
-      <section className="rounded-lg border border-border fi-surface p-5">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-pink-500">
-              Demo Day Setup
-            </p>
-            <h3 className="mt-1 text-xl fi-zone font-bold fi-ink">
-              Import teams, assign boards, print QR codes
-            </h3>
-            <p className="mt-2 max-w-2xl text-sm fi-muted">
-              This workflow is built for repeat semester setup. Airtable is the
-              primary source when configured; CSV uploads use the same preview
-              and apply path.
-            </p>
-          </div>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:min-w-[28rem]">
-            <CountPill
-              label="Projects"
-              value={visibleTeams.length}
-              tone="pink"
-            />
-            <CountPill
-              label="Source Keys"
-              value={sourceKeyedCount}
-              tone="good"
-            />
-            <CountPill
-              label="Missing Course"
-              value={missingCourseCount}
-              tone={missingCourseCount > 0 ? "warn" : "good"}
-            />
-            <CountPill
-              label="Missing Board"
-              value={missingBoardCount}
-              tone={missingBoardCount > 0 ? "warn" : "good"}
-            />
-          </div>
-        </div>
-      </section>
+    <div className="admin-stack">
+      <Stats
+        items={[
+          { label: "Projects", value: visibleTeams.length },
+          { label: "Missing course", value: missingCourseCount },
+          { label: "Missing board", value: missingBoardCount },
+        ]}
+      />
 
-      <section className="rounded-lg border border-border fi-surface p-5">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-          <div>
-            <h4 className="text-lg fi-zone font-semibold fi-ink">
-              Course Roster
-            </h4>
-            <p className="mt-1 max-w-2xl text-sm fi-muted">
-              These course codes drive admin team forms and Demo Day filtering.
-              Imports and board previews can detect courses, but admins can add
-              a missing course directly.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={handleSyncDetectedCourses}
-            disabled={courseBusy || missingDetectedCourseCodes.length === 0}
-            className="fi-key text-sm disabled:cursor-not-allowed disabled:opacity-50"
+      <Section
+        headingLevel={3}
+        title="Import projects"
+        description="Pull a semester's projects from Airtable. Without Airtable, upload Assignments.csv and Projects.csv instead."
+        actions={
+          <Button
+            size="sm"
+            variant="ghost"
+            icon="refresh"
+            busy={loadingSemesters}
+            busyLabel="Refreshing…"
+            onClick={() => void loadSemesters()}
           >
-            Sync Detected
-          </button>
-        </div>
+            Refresh semesters
+          </Button>
+        }
+      >
+        <div className="admin-stack">
+          {semesterStatus?.error && (
+            <Notice tone="warning" title="Airtable isn't available">
+              {semesterStatus.error}
+            </Notice>
+          )}
 
-        <div className="mt-4 grid gap-4 lg:grid-cols-[1fr_minmax(18rem,24rem)]">
-          <div className="space-y-3">
-            <div className="flex flex-wrap gap-2">
-              {configuredCourseCodes.length > 0 ? (
-                configuredCourseCodes.map((code) => (
-                  <div
-                    key={code}
-                    className="flex items-center gap-2 rounded-lg border border-border fi-surface px-3 py-2 text-sm"
-                  >
-                    <span className="font-medium fi-ink">{code}</span>
-                    <span className="text-xs fi-muted">
-                      {teamCountByCourse.get(code) || 0} project
-                      {(teamCountByCourse.get(code) || 0) === 1 ? "" : "s"}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => void handleRemoveCourseCode(code)}
-                      disabled={courseBusy}
-                      className="ml-1 rounded px-1.5 fi-muted hover:bg-muted hover:fi-ink disabled:cursor-not-allowed disabled:opacity-50"
-                      aria-label={`Remove ${code}`}
-                    >
-                      x
-                    </button>
-                  </div>
-                ))
-              ) : (
-                <div className="rounded-lg border border-dashed border-border bg-muted/20 px-3 py-2 text-sm fi-muted">
-                  No course codes configured yet.
-                </div>
+          <Field label="Semester" hint={semesterHint} className="max-w-sm">
+            {semesterStatus?.semesters.length ? (
+              <select
+                value={semester}
+                onChange={(e) => {
+                  setSemester(e.target.value);
+                  setImportPreview(null);
+                }}
+                className={inputClass}
+              >
+                {semesterStatus.semesters.map((value) => (
+                  <option key={value} value={value}>
+                    {value}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <input
+                value={semester}
+                onChange={(e) => {
+                  setSemester(e.target.value);
+                  setImportPreview(null);
+                }}
+                className={inputClass}
+                placeholder="Fall 2026"
+              />
+            )}
+          </Field>
+
+          <div className="admin-setup-group">
+            <h4 className="admin-setup-subhead">CSV upload</h4>
+            <p className="admin-subtle">
+              Only needed without Airtable. Add Project Instances.csv to keep
+              instance details.
+            </p>
+            <ul className="admin-setup-list">
+              <CsvFileRow
+                label="Assignments.csv"
+                fileName={assignmentsFileName}
+                onFile={async (file) => {
+                  setAssignmentsFileName(file?.name || "");
+                  setAssignmentsCsv(await readFileText(file));
+                  setImportPreview(null);
+                }}
+              />
+              <CsvFileRow
+                label="Project Instances.csv"
+                fileName={projectInstancesFileName}
+                optional
+                onFile={async (file) => {
+                  setProjectInstancesFileName(file?.name || "");
+                  setProjectInstancesCsv(await readFileText(file));
+                  setImportPreview(null);
+                }}
+              />
+              <CsvFileRow
+                label="Projects.csv"
+                fileName={projectsFileName}
+                onFile={async (file) => {
+                  setProjectsFileName(file?.name || "");
+                  setProjectsCsv(await readFileText(file));
+                  setImportPreview(null);
+                }}
+              />
+            </ul>
+          </div>
+
+          <div className="admin-row admin-row-end">
+            <Button
+              onClick={handlePreviewImport}
+              disabled={!!importBusy || !canPreviewImport}
+              busy={importBusy === "preview"}
+              busyLabel="Working…"
+            >
+              Preview import
+            </Button>
+            <Button
+              icon="check"
+              onClick={handleApplyImport}
+              disabled={!!importBusy || !importPreview?.success}
+              busy={importBusy === "apply"}
+              busyLabel="Importing…"
+            >
+              Apply import
+            </Button>
+          </div>
+
+          {importPreview && (
+            <div className="admin-stack">
+              <Stats
+                items={[
+                  { label: "New", value: importPreview.summary.createCount },
+                  {
+                    label: "Updated",
+                    value: importPreview.summary.updateCount,
+                  },
+                  {
+                    label: "Unchanged",
+                    value: importPreview.summary.unchangedCount,
+                  },
+                  {
+                    label: "Skipped",
+                    value: importPreview.summary.skipCount,
+                  },
+                ]}
+              />
+              <p className="admin-subtle">
+                Source:{" "}
+                {importPreview.source === "airtable" ? "Airtable" : "CSV files"}
+              </p>
+              {importPreview.error && (
+                <Notice tone="danger">{importPreview.error}</Notice>
+              )}
+              {importPreview.duplicateNames.length > 0 && (
+                <Notice tone="warning" title="Duplicate project names">
+                  {importPreview.duplicateNames.join(", ")}
+                </Notice>
+              )}
+              <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+                <PreviewList title="New projects" items={importPreview.creates} />
+                <PreviewList
+                  title="Updated projects"
+                  items={importPreview.updates}
+                />
+              </div>
+              {importPreview.skipped.length > 0 && (
+                <Notice tone="warning" title="Skipped rows">
+                  <ul>
+                    {importPreview.skipped.slice(0, 6).map((row, index) => (
+                      <li key={`${row.projectInstance}-${index}`}>
+                        {row.projectInstance || "Missing project"}: {row.reason}
+                      </li>
+                    ))}
+                  </ul>
+                </Notice>
               )}
             </div>
+          )}
+        </div>
+      </Section>
 
-            {missingDetectedCourseCodes.length > 0 && (
-              <div className="rounded-lg border border-amber-500/25 bg-amber-500/5 p-3">
-                <p className="text-xs font-semibold uppercase tracking-wide text-amber-700 ">
-                  Detected but not configured
-                </p>
-                <div className="mt-2 flex flex-wrap gap-2">
+      <Section
+        headingLevel={3}
+        title="Match courses"
+        description="Course codes drive team forms and the Demo Day course filters."
+      >
+        <div className="admin-stack">
+          {configuredCourseCodes.length > 0 ? (
+            <div className="admin-table-wrap">
+              <table className="admin-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Course</th>
+                    <th scope="col" className="admin-num">
+                      Projects
+                    </th>
+                    <th scope="col" className="admin-num">
+                      <span className="sr-only">Remove</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {configuredCourseCodes.map((code) => (
+                    <tr key={code}>
+                      <td>{code}</td>
+                      <td className="admin-num">
+                        {teamCountByCourse.get(code) || 0}
+                      </td>
+                      <td className="admin-num">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          icon="trash"
+                          iconOnly
+                          aria-label={`Remove ${code}`}
+                          disabled={courseBusy}
+                          onClick={() => void handleRemoveCourseCode(code)}
+                        />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className="admin-subtle">No courses yet.</p>
+          )}
+
+          {missingDetectedCourseCodes.length > 0 && (
+            <Notice
+              tone="warning"
+              title="Found in imports but not added"
+              actions={
+                <>
+                  {missingDetectedCourseCodes.length > 1 && (
+                    <Button
+                      size="sm"
+                      onClick={handleSyncDetectedCourses}
+                      disabled={courseBusy}
+                    >
+                      Add all {missingDetectedCourseCodes.length}
+                    </Button>
+                  )}
                   {missingDetectedCourseCodes.map((code) => (
-                    <button
+                    <Button
                       key={code}
-                      type="button"
+                      size="sm"
+                      icon="plus"
                       onClick={() =>
                         void saveCourseCodes(
                           [...configuredCourseCodes, code],
@@ -811,21 +962,17 @@ export function DemoDaySetupPanel({
                         )
                       }
                       disabled={courseBusy}
-                      className="rounded-md border border-amber-500/25 fi-surface px-2.5 py-1 text-xs font-medium text-amber-800 hover:bg-amber-500/10 disabled:cursor-not-allowed disabled:opacity-50 "
                     >
                       Add {code}
-                    </button>
+                    </Button>
                   ))}
-                </div>
-              </div>
-            )}
-          </div>
+                </>
+              }
+            />
+          )}
 
-          <div className="rounded-lg border border-border fi-surface p-3">
-            <label className="text-xs font-semibold uppercase tracking-wide fi-muted">
-              Add Course
-            </label>
-            <div className="mt-2 flex gap-2">
+          <div className="flex max-w-md items-end gap-2">
+            <Field label="Add a course" className="flex-1">
               <input
                 value={courseInput}
                 onChange={(event) => setCourseInput(event.target.value)}
@@ -835,589 +982,266 @@ export function DemoDaySetupPanel({
                     void handleAddCourseCode();
                   }
                 }}
-                className="input h-9 min-w-0 flex-1 text-sm"
-                placeholder="XC475"
+                className={inputClass}
+                placeholder="XC475 or DS488/688"
               />
-              <button
-                type="button"
-                onClick={() => void handleAddCourseCode()}
-                disabled={courseBusy}
-                className="fi-transport h-9 px-3 text-sm disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                Add
-              </button>
-            </div>
-            <p className="mt-2 text-xs fi-muted">
-              Codes are saved uppercase and can include slashes, like DS488/688.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      <section className="rounded-lg border border-border fi-surface p-5">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-          <div>
-            <h4 className="text-lg fi-zone font-semibold fi-ink">
-              1. Team Import
-            </h4>
-            <p className="mt-1 text-sm fi-muted">
-              Select the Airtable semester, or upload Assignments.csv and
-              Projects.csv if Airtable env vars are unavailable. Project
-              Instances.csv can be added to preserve instance-level metadata.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => void loadSemesters()}
-            disabled={loadingSemesters}
-            className="fi-key text-sm"
-          >
-            {loadingSemesters ? "Refreshing..." : "Refresh Semesters"}
-          </button>
-        </div>
-
-        <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-[minmax(16rem,24rem)_1fr]">
-          <div className="space-y-3">
-            <div className="space-y-2">
-              <label className="text-sm font-medium fi-ink">
-                Semester
-              </label>
-              {semesterStatus?.semesters.length ? (
-                <select
-                  value={semester}
-                  onChange={(e) => {
-                    setSemester(e.target.value);
-                    setImportPreview(null);
-                  }}
-                  className="input w-full"
-                >
-                  {semesterStatus.semesters.map((value) => (
-                    <option key={value} value={value}>
-                      {value}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <input
-                  value={semester}
-                  onChange={(e) => {
-                    setSemester(e.target.value);
-                    setImportPreview(null);
-                  }}
-                  className="input w-full"
-                  placeholder="Fall 2026"
-                />
-              )}
-            </div>
-
-            <div className="rounded-lg border border-border bg-muted/20 p-3 text-sm">
-              <div className="font-medium fi-ink">
-                {semesterStatus?.configured
-                  ? "Airtable API configured"
-                  : "CSV fallback"}
-              </div>
-              <p className="mt-1 text-xs fi-muted">
-                {semesterStatus?.error ||
-                  "Airtable data will be fetched server-side from Convex."}
-              </p>
-            </div>
-          </div>
-
-          <div className="space-y-3">
-            <div className="grid grid-cols-1 gap-3 xl:grid-cols-3">
-              <div className="rounded-lg border border-border fi-surface p-3">
-                <p className="text-sm font-medium fi-ink">
-                  Assignments.csv
-                </p>
-                <p className="mt-1 truncate text-xs fi-muted">
-                  {assignmentsFileName || "No file selected"}
-                </p>
-                <input
-                  ref={assignmentsInputRef}
-                  type="file"
-                  accept=".csv,text/csv"
-                  className="hidden"
-                  onChange={async (e) => {
-                    const file = e.target.files?.[0];
-                    setAssignmentsFileName(file?.name || "");
-                    setAssignmentsCsv(await readFileText(file));
-                    setImportPreview(null);
-                  }}
-                />
-                <button
-                  type="button"
-                  onClick={() => assignmentsInputRef.current?.click()}
-                  className="fi-key mt-3 text-sm"
-                >
-                  Choose File
-                </button>
-              </div>
-              <div className="rounded-lg border border-border fi-surface p-3">
-                <p className="text-sm font-medium fi-ink">
-                  Project Instances.csv
-                </p>
-                <p className="mt-1 truncate text-xs fi-muted">
-                  {projectInstancesFileName || "Optional, but recommended"}
-                </p>
-                <input
-                  ref={projectInstancesInputRef}
-                  type="file"
-                  accept=".csv,text/csv"
-                  className="hidden"
-                  onChange={async (e) => {
-                    const file = e.target.files?.[0];
-                    setProjectInstancesFileName(file?.name || "");
-                    setProjectInstancesCsv(await readFileText(file));
-                    setImportPreview(null);
-                  }}
-                />
-                <button
-                  type="button"
-                  onClick={() => projectInstancesInputRef.current?.click()}
-                  className="fi-key mt-3 text-sm"
-                >
-                  Choose File
-                </button>
-              </div>
-              <div className="rounded-lg border border-border fi-surface p-3">
-                <p className="text-sm font-medium fi-ink">
-                  Projects.csv
-                </p>
-                <p className="mt-1 truncate text-xs fi-muted">
-                  {projectsFileName || "No file selected"}
-                </p>
-                <input
-                  ref={projectsInputRef}
-                  type="file"
-                  accept=".csv,text/csv"
-                  className="hidden"
-                  onChange={async (e) => {
-                    const file = e.target.files?.[0];
-                    setProjectsFileName(file?.name || "");
-                    setProjectsCsv(await readFileText(file));
-                    setImportPreview(null);
-                  }}
-                />
-                <button
-                  type="button"
-                  onClick={() => projectsInputRef.current?.click()}
-                  className="fi-key mt-3 text-sm"
-                >
-                  Choose File
-                </button>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap justify-end gap-2">
-              <button
-                type="button"
-                onClick={handlePreviewImport}
-                disabled={importBusy || !canPreviewImport}
-                className="fi-key disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {importBusy ? "Working..." : "Preview Import"}
-              </button>
-              <button
-                type="button"
-                onClick={handleApplyImport}
-                disabled={importBusy || !importPreview?.success}
-                className="fi-transport disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                Apply Import
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {importPreview && (
-          <div className="mt-4 space-y-3">
-            <div
-              className={`rounded-lg border p-3 ${
-                importPreview.success
-                  ? "border-emerald-500/25 bg-emerald-500/5"
-                  : "border-red-500/25 bg-red-500/5"
-              }`}
+            </Field>
+            <Button
+              icon="plus"
+              onClick={() => void handleAddCourseCode()}
+              disabled={courseBusy}
             >
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-                <CountPill
-                  label="Create"
-                  value={importPreview.summary.createCount}
-                  tone="good"
-                />
-                <CountPill
-                  label="Update"
-                  value={importPreview.summary.updateCount}
-                  tone="pink"
-                />
-                <CountPill
-                  label="Unchanged"
-                  value={importPreview.summary.unchangedCount}
-                />
-                <CountPill
-                  label="Skipped"
-                  value={importPreview.summary.skipCount}
-                  tone={importPreview.summary.skipCount > 0 ? "warn" : "good"}
-                />
-                <CountPill label="Source" value={importPreview.source} />
-              </div>
-              {importPreview.error && (
-                <p className="mt-3 text-sm text-red-600 ">
-                  {importPreview.error}
-                </p>
-              )}
-              {importPreview.duplicateNames.length > 0 && (
-                <p className="mt-3 text-sm text-amber-700 ">
-                  Duplicate project names:{" "}
-                  {importPreview.duplicateNames.join(", ")}
-                </p>
-              )}
-            </div>
-
-            <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
-              <PreviewList title="Creates" items={importPreview.creates} />
-              <PreviewList title="Updates" items={importPreview.updates} />
-            </div>
-            {importPreview.skipped.length > 0 && (
-              <div className="rounded-lg border border-amber-500/25 bg-amber-500/5 p-3">
-                <p className="text-sm font-medium fi-ink">
-                  Skipped rows
-                </p>
-                <div className="mt-2 space-y-1 text-xs fi-muted">
-                  {importPreview.skipped.slice(0, 6).map((row, index) => (
-                    <p key={`${row.projectInstance}-${index}`}>
-                      {row.projectInstance || "Missing project"}: {row.reason}
-                    </p>
-                  ))}
-                </div>
-              </div>
-            )}
+              Add
+            </Button>
           </div>
-        )}
-      </section>
-
-      <section className="rounded-lg border border-border fi-surface p-5">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-          <div>
-            <h4 className="text-lg fi-zone font-semibold fi-ink">
-              2. Board Assignments
-            </h4>
-            <p className="mt-1 text-sm fi-muted">
-              Upload the board assignment export as-is. Rows match by project
-              instance when present, otherwise by project/team or sign name plus
-              course.
-            </p>
-          </div>
-          <input
-            ref={boardInputRef}
-            type="file"
-            accept=".csv,text/csv"
-            className="hidden"
-            onChange={async (e) => {
-              const file = e.target.files?.[0];
-              setBoardFileName(file?.name || "");
-              setBoardCsv(await readFileText(file));
-              setBoardPreview(null);
-              setManualBoardMatches({});
-              setCreateBoardTeams({});
-              setBoardMatchSearch({});
-            }}
-          />
-          <button
-            type="button"
-            onClick={() => boardInputRef.current?.click()}
-            className="fi-key text-sm"
-          >
-            Choose Board CSV
-          </button>
         </div>
+      </Section>
 
-        <div className="mt-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <p className="truncate text-sm fi-muted">
-            {boardFileName || "No board assignment file selected"}
-          </p>
-          <div className="flex flex-wrap justify-end gap-2">
-            <button
-              type="button"
+      <Section
+        headingLevel={3}
+        title="Assign boards"
+        description="Upload the board assignment export as is. Rows match by project instance, otherwise by project or sign name plus course."
+      >
+        <div className="admin-stack">
+          <ul className="admin-setup-list">
+            <CsvFileRow
+              label="Board assignments CSV"
+              fileName={boardFileName}
+              onFile={async (file) => {
+                setBoardFileName(file?.name || "");
+                setBoardCsv(await readFileText(file));
+                setBoardPreview(null);
+                setManualBoardMatches({});
+                setCreateBoardTeams({});
+                setBoardMatchSearch({});
+              }}
+            />
+          </ul>
+
+          <div className="admin-row admin-row-end">
+            <Button
               onClick={handlePreviewBoardCsv}
-              disabled={boardBusy || !boardCsv}
-              className="fi-key disabled:cursor-not-allowed disabled:opacity-50"
+              disabled={!!boardBusy || !boardCsv}
+              busy={boardBusy === "preview"}
+              busyLabel="Working…"
             >
-              {boardBusy ? "Working..." : "Preview Boards"}
-            </button>
-            <button
-              type="button"
+              Preview boards
+            </Button>
+            <Button
+              icon="check"
               onClick={handleApplyBoardCsv}
-              disabled={boardBusy || !canApplyBoards}
-              className="fi-transport disabled:cursor-not-allowed disabled:opacity-50"
+              disabled={!!boardBusy || !canApplyBoards}
+              busy={boardBusy === "apply"}
+              busyLabel="Applying…"
             >
-              Apply Boards
-            </button>
+              Apply boards
+            </Button>
           </div>
-        </div>
 
-        {boardPreview && (
-          <div className="mt-4 space-y-3">
-            <div
-              className={`rounded-lg border p-3 ${
-                canApplyBoards
-                  ? "border-emerald-500/25 bg-emerald-500/5"
-                  : "border-amber-500/25 bg-amber-500/5"
-              }`}
-            >
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-                <CountPill
-                  label="Matched"
-                  value={boardPreview.summary.matchedCount}
-                  tone="good"
-                />
-                <CountPill
-                  label="To Reconcile"
-                  value={boardPreview.summary.unmatchedCount}
-                  tone={
-                    boardPreview.summary.unmatchedCount > 0 ? "warn" : "good"
-                  }
-                />
-                <CountPill
-                  label="Resolved"
-                  value={resolvedManualCount}
-                  tone={resolvedManualCount > 0 ? "pink" : "neutral"}
-                />
-                <CountPill
-                  label="Invalid"
-                  value={boardPreview.summary.invalidCount}
-                  tone={boardPreview.summary.invalidCount > 0 ? "warn" : "good"}
-                />
-                <CountPill
-                  label="Duplicates"
-                  value={boardPreview.summary.duplicateCount}
-                  tone={
-                    boardPreview.summary.duplicateCount > 0 ? "warn" : "good"
-                  }
-                />
-              </div>
-              {boardPreview.unmatched.length > 0 && (
-                <p className="mt-3 text-sm fi-muted">
-                  If a course has Project Instance rows but no Assignment rows,
-                  rerun Team Import first. Project Instances can now create
-                  zero-member teams, then the remaining name mismatches can be
-                  matched manually below. If a course is not in Airtable at all,
-                  create the team directly from the board row.
-                </p>
+          {boardPreview && (
+            <div className="admin-stack">
+              <Stats
+                items={[
+                  {
+                    label: "Matched",
+                    value: boardPreview.summary.matchedCount,
+                  },
+                  {
+                    label: "Need a match",
+                    value: boardPreview.summary.unmatchedCount,
+                  },
+                  { label: "Matched by hand", value: resolvedManualCount },
+                  {
+                    label: "Invalid rows",
+                    value: boardPreview.summary.invalidCount,
+                  },
+                  {
+                    label: "Duplicates",
+                    value: boardPreview.summary.duplicateCount,
+                  },
+                ]}
+              />
+
+              {(boardPreview.invalidRows.length > 0 ||
+                boardPreview.duplicateProjectInstances.length > 0) && (
+                <Notice tone="danger" title="Fix the CSV before applying">
+                  <ul>
+                    {boardPreview.invalidRows.slice(0, 5).map((row) => (
+                      <li key={`invalid-${row.rowNumber}`}>
+                        Row {row.rowNumber}: {row.reason}
+                      </li>
+                    ))}
+                    {boardPreview.duplicateProjectInstances.length > 0 && (
+                      <li>
+                        Duplicate project instances:{" "}
+                        {boardPreview.duplicateProjectInstances.join(", ")}
+                      </li>
+                    )}
+                  </ul>
+                </Notice>
               )}
-            </div>
-            {boardPreview.matched.length > 0 && (
-              <div className="rounded-lg border border-border fi-surface">
-                <div className="flex items-center justify-between gap-3 border-b border-border px-3 py-2">
-                  <div className="text-xs font-semibold uppercase tracking-wide fi-muted">
-                    Matched assignments
-                  </div>
+
+              {boardPreview.matched.length > 0 && (
+                <div className="admin-setup-group">
+                  <h4 className="admin-setup-subhead">
+                    Matched
+                    <span className="admin-count">
+                      {boardPreview.matched.length}
+                    </span>
+                  </h4>
+                  <ul className="admin-setup-list">
+                    {boardPreview.matched.slice(0, 6).map((row) => (
+                      <li key={row.matchKey}>
+                        <p className="admin-setup-title">
+                          {row.signName || row.teamName}
+                        </p>
+                        <p className="admin-setup-meta">
+                          {row.projectInstance ||
+                            row.projectName ||
+                            row.matchKey}{" "}
+                          · Round {row.round} · Board {row.boardNumber}
+                          {row.time ? ` · ${row.time}` : ""}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
                   {boardPreview.matched.length > 6 && (
-                    <div className="text-xs fi-muted">
-                      showing 6 of {boardPreview.matched.length}
-                    </div>
+                    <p className="admin-setup-meta">
+                      Showing 6 of {boardPreview.matched.length}
+                    </p>
                   )}
                 </div>
-                <div className="divide-y divide-border">
-                  {boardPreview.matched.slice(0, 6).map((row) => (
-                    <div key={row.matchKey} className="px-3 py-2">
-                      <p className="text-sm font-medium fi-ink">
-                        {row.signName || row.teamName}
-                      </p>
-                      <p className="text-xs fi-muted">
-                        {row.projectInstance || row.projectName || row.matchKey}{" "}
-                        · Round {row.round} · Board {row.boardNumber}
-                        {row.time ? ` · ${row.time}` : ""}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
+              )}
 
-            {boardPreview.unmatched.length > 0 && (
-              <div className="rounded-lg border border-amber-500/25 bg-amber-500/5">
-                <div className="flex flex-col gap-1 border-b border-amber-500/20 px-4 py-3 sm:flex-row sm:items-end sm:justify-between">
-                  <div>
-                    <p className="text-sm font-semibold fi-ink">
-                      Reconciliation workbench
-                    </p>
-                    <p className="mt-1 text-xs fi-muted">
-                      Match each board-row slip to an imported app team, or
-                      create a zero-member team directly from the board row.
-                    </p>
-                  </div>
-                  <p className="text-xs font-medium text-amber-700 ">
-                    {unresolvedBoardRows.length} remaining
-                  </p>
-                </div>
-                <div className="divide-y divide-amber-500/15">
-                  {boardPreview.unmatched.map((row) => {
-                    const selectedTeamId = manualBoardMatches[row.matchKey];
-                    const shouldCreateTeam = !!createBoardTeams[row.matchKey];
-                    return (
-                      <div
-                        key={row.matchKey}
-                        className="grid gap-4 px-4 py-4 lg:grid-cols-[minmax(0,0.95fr)_minmax(22rem,1.2fr)]"
-                      >
-                        <div className="min-w-0 rounded-lg border border-amber-500/20 fi-surface/80 p-3">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="rounded bg-amber-500/10 px-2 py-0.5 text-xs font-medium text-amber-700 ">
-                              Board {row.boardNumber}
-                            </span>
-                            <span className="rounded bg-muted px-2 py-0.5 text-xs fi-muted">
-                              Round {row.round}
-                            </span>
-                            {row.courseCode && (
-                              <span className="rounded bg-pink-500/10 px-2 py-0.5 text-xs text-pink-700 ">
-                                {row.courseCode}
-                              </span>
-                            )}
-                          </div>
-                          <p className="mt-3 break-words text-sm font-semibold fi-ink">
-                            {getBoardRowTitle(row)}
-                          </p>
-                          <p className="mt-1 text-xs fi-muted">
-                            {getBoardRowMeta(row)}
-                          </p>
-                          {row.fullSignName && (
-                            <p className="mt-2 break-words text-xs fi-muted">
-                              Sign: {row.fullSignName}
+              {boardPreview.unmatched.length > 0 && (
+                <div className="admin-setup-group">
+                  <h4 className="admin-setup-subhead">
+                    Needs a match
+                    <Badge
+                      tone={unresolvedBoardRows.length > 0 ? "warning" : "success"}
+                    >
+                      {unresolvedBoardRows.length} remaining
+                    </Badge>
+                  </h4>
+                  <Notice tone="info">
+                    If a course has Project Instances rows but no Assignments
+                    rows, run the import again first: it creates those
+                    projects with no members. Then match the rest here, or
+                    create a project from the row when the course isn't in
+                    Airtable.
+                  </Notice>
+                  <ul className="admin-setup-reconcile">
+                    {boardPreview.unmatched.map((row) => {
+                      const selectedTeamId = manualBoardMatches[row.matchKey];
+                      const shouldCreateTeam = !!createBoardTeams[row.matchKey];
+                      return (
+                        <li
+                          key={row.matchKey}
+                          className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]"
+                        >
+                          <div className="min-w-0">
+                            <div className="admin-row">
+                              <Badge>Board {row.boardNumber}</Badge>
+                              <Badge>Round {row.round}</Badge>
+                              {row.courseCode && <Badge>{row.courseCode}</Badge>}
+                            </div>
+                            <p className="admin-setup-title mt-3">
+                              {getBoardRowTitle(row)}
                             </p>
-                          )}
-                          <p className="mt-3 text-xs text-amber-700 ">
-                            {row.reason}
-                          </p>
-                        </div>
+                            <p className="admin-setup-meta mt-1">
+                              {getBoardRowMeta(row)}
+                            </p>
+                            {row.fullSignName && (
+                              <p className="admin-setup-meta mt-1">
+                                Sign: {row.fullSignName}
+                              </p>
+                            )}
+                            <p className="admin-setup-reason mt-2">
+                              {row.reason}
+                            </p>
+                          </div>
 
-                        <div className="space-y-3">
-                          <TeamMatchPicker
-                            row={row}
-                            teams={teamOptions}
-                            selectedTeamId={
-                              shouldCreateTeam
-                                ? undefined
-                                : selectedTeamId || undefined
-                            }
-                            query={boardMatchSearch[row.matchKey] || ""}
-                            onQueryChange={(value) =>
-                              setBoardMatchSearch((current) => ({
-                                ...current,
-                                [row.matchKey]: value,
-                              }))
-                            }
-                            onSelect={(teamId) => {
-                              setManualBoardMatches((current) => ({
-                                ...current,
-                                [row.matchKey]: teamId,
-                              }));
-                              if (teamId) {
-                                setCreateBoardTeams((current) => ({
-                                  ...current,
-                                  [row.matchKey]: false,
-                                }));
+                          <div className="admin-setup-match">
+                            <TeamMatchPicker
+                              row={row}
+                              teams={teamOptions}
+                              selectedTeamId={
+                                shouldCreateTeam
+                                  ? undefined
+                                  : selectedTeamId || undefined
                               }
-                            }}
-                          />
-
-                          <div
-                            className={`rounded-lg border p-3 ${
-                              shouldCreateTeam
-                                ? "border-emerald-500/30 bg-emerald-500/10"
-                                : "border-border fi-surface"
-                            }`}
-                          >
-                            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                              <div className="min-w-0">
-                                <p className="text-sm font-medium fi-ink">
-                                  Create a new team from this board row
-                                </p>
-                                <p className="mt-1 text-xs fi-muted">
-                                  {getBoardRowTitle(row)}
-                                  {row.courseCode ? ` · ${row.courseCode}` : ""}
-                                </p>
-                              </div>
-                              <button
-                                type="button"
-                                onClick={() => {
+                              query={boardMatchSearch[row.matchKey] || ""}
+                              onQueryChange={(value) =>
+                                setBoardMatchSearch((current) => ({
+                                  ...current,
+                                  [row.matchKey]: value,
+                                }))
+                              }
+                              onSelect={(teamId) => {
+                                setManualBoardMatches((current) => ({
+                                  ...current,
+                                  [row.matchKey]: teamId,
+                                }));
+                                if (teamId) {
                                   setCreateBoardTeams((current) => ({
                                     ...current,
-                                    [row.matchKey]: !shouldCreateTeam,
+                                    [row.matchKey]: false,
                                   }));
-                                  if (!shouldCreateTeam) {
-                                    setManualBoardMatches((current) => ({
-                                      ...current,
-                                      [row.matchKey]: "",
-                                    }));
-                                  }
-                                }}
-                                className={
-                                  shouldCreateTeam
-                                    ? "fi-key text-sm"
-                                    : "fi-transport text-sm"
                                 }
-                              >
-                                {shouldCreateTeam ? "Do Not Create" : "Create"}
-                              </button>
-                            </div>
+                              }}
+                            />
+                            <Checkbox
+                              checked={shouldCreateTeam}
+                              onChange={(checked) => {
+                                setCreateBoardTeams((current) => ({
+                                  ...current,
+                                  [row.matchKey]: checked,
+                                }));
+                                if (checked) {
+                                  setManualBoardMatches((current) => ({
+                                    ...current,
+                                    [row.matchKey]: "",
+                                  }));
+                                }
+                              }}
+                              label="Create a new project from this row instead"
+                              hint="It starts with no members."
+                            />
                           </div>
-                        </div>
-                      </div>
-                    );
-                  })}
+                        </li>
+                      );
+                    })}
+                  </ul>
                 </div>
-              </div>
-            )}
-
-            {(boardPreview.invalidRows.length > 0 ||
-              boardPreview.duplicateProjectInstances.length > 0) && (
-              <div className="rounded-lg border border-red-500/25 bg-red-500/5 p-3 text-sm">
-                <p className="font-medium fi-ink">
-                  Blocking CSV issues
-                </p>
-                <div className="mt-2 space-y-1 text-xs fi-muted">
-                  {boardPreview.invalidRows.slice(0, 5).map((row) => (
-                    <p key={`invalid-${row.rowNumber}`}>
-                      Row {row.rowNumber}: {row.reason}
-                    </p>
-                  ))}
-                  {boardPreview.duplicateProjectInstances.length > 0 && (
-                    <p>
-                      Duplicate project instances:{" "}
-                      {boardPreview.duplicateProjectInstances.join(", ")}
-                    </p>
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-      </section>
-
-      <section className="rounded-lg border border-border fi-surface p-5">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <h4 className="text-lg fi-zone font-semibold fi-ink">
-              3. QR Code Package
-            </h4>
-            <p className="mt-1 text-sm fi-muted">
-              Generates labeled SVG files, print-by-course, print-by-board, and
-              the projects manifest CSV.
-            </p>
-            <p className="mt-2 text-xs fi-muted">
-              Event window: {formatDateTime(event.startDate)} to{" "}
-              {formatDateTime(event.endDate)}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onDownloadQrCodes}
-            disabled={isGeneratingQr || visibleTeams.length === 0}
-            className="fi-transport disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {isGeneratingQr ? "Generating..." : "Download QR ZIP"}
-          </button>
+              )}
+            </div>
+          )}
         </div>
-      </section>
+      </Section>
+
+      <Section
+        headingLevel={3}
+        title="QR codes"
+        description="One ZIP with a labeled SVG for every project, print sheets by course and by board, and a project manifest CSV."
+        actions={
+          <Button
+            variant="primary"
+            icon="download"
+            onClick={onDownloadQrCodes}
+            disabled={visibleTeams.length === 0}
+            busy={isGeneratingQr}
+            busyLabel="Generating…"
+          >
+            Download QR codes
+          </Button>
+        }
+      >
+        <p className="admin-subtle">
+          Event window: {formatDateTime(event.startDate)} to{" "}
+          {formatDateTime(event.endDate)}
+          {visibleTeams.length === 0 ? ". Import projects first." : ""}
+        </p>
+      </Section>
     </div>
   );
 }

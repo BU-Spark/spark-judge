@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Link } from "react-router-dom";
 import {
   getResultReadiness,
   type ResultsInput,
@@ -10,6 +9,7 @@ import {
   type OperationResult,
   type RecoverableFailure,
 } from "../../../lib/operationOutcome";
+import { Badge, Button, ButtonLink, Notice } from "../ui";
 
 export function ResultsTab({
   input,
@@ -61,6 +61,7 @@ export function ResultsTab({
   const previous = useRef({ editing, published });
   const readiness = getResultReadiness(input);
   const isHackathon = (input.mode ?? "hackathon") === "hackathon";
+  const hasVisibleTeams = input.teams.some((team) => !team.hidden);
   const savedResults =
     published &&
     isHackathon &&
@@ -71,7 +72,7 @@ export function ResultsTab({
   const canEdit =
     !published &&
     !loading &&
-    input.teams.some((team) => !team.hidden) &&
+    hasVisibleTeams &&
     (isHackathon
       ? input.scoringLocked && readiness.awards.length > 0
       : input.mode !== "code_and_tell" || input.status === "past");
@@ -127,11 +128,58 @@ export function ResultsTab({
 
   if (loading)
     return (
-      <div className="admin-results" role="status">
-        Loading saved results…
+      <div className="admin-results admin-subtle" role="status">
+        Loading saved winners…
       </div>
     );
   if (editing && canEdit) return <div className="admin-results">{editor}</div>;
+
+  const heading = published
+    ? "Published"
+    : readiness.ready
+      ? "Ready to publish"
+      : "Not ready to publish";
+  const summary = published
+    ? "Winners are on the event page. To change them, withdraw the results first."
+    : readiness.ready
+      ? "All required winners are saved. Review them, then publish to the event page."
+      : "Choose winners, review them, then publish. Saving winners never publishes them.";
+  const fixActions = [
+    !hasVisibleTeams && onTeams && (
+      <Button key="teams" size="sm" icon="users" onClick={onTeams}>
+        Review teams
+      </Button>
+    ),
+    input.status === "active" && (
+      <Button
+        key="finish"
+        size="sm"
+        icon="flag"
+        onClick={() => void perform(onFinish)}
+        disabled={pending}
+      >
+        Finish event
+      </Button>
+    ),
+    isHackathon && !input.scoringLocked && (
+      <Button
+        key="lock"
+        size="sm"
+        icon="lock"
+        onClick={() => void lockScoring()}
+        disabled={pending}
+        busy={locking}
+        busyLabel="Locking…"
+      >
+        Lock scoring
+      </Button>
+    ),
+    isHackathon && readiness.awards.length === 0 && (
+      <Button key="prizes" size="sm" icon="trophy" onClick={onPrizes}>
+        Edit prizes
+      </Button>
+    ),
+  ].filter(Boolean);
 
   return (
     <section
@@ -142,133 +190,97 @@ export function ResultsTab({
       <header className="admin-results-heading">
         <div>
           <h2 id="results-title" ref={title} tabIndex={-1}>
-            Results
+            {heading}
           </h2>
-          <p>
-            {published
-              ? "Published results are available on the event page."
-              : "Choose winners, review your selections, then publish."}
-          </p>
+          <p>{summary}</p>
         </div>
-        <span className="admin-result-status">
-          {published
-            ? "Published"
-            : readiness.ready
-              ? "Ready to publish"
-              : "Draft"}
-        </span>
+        {!reviewing && (
+          <Button size="sm" variant="ghost" icon="chart" onClick={onScores}>
+            Review rankings
+          </Button>
+        )}
       </header>
 
-      {error && (
-        <p className="admin-result-error" role="alert">
-          {error}
-        </p>
-      )}
-      {lockFailure && !input.scoringLocked && (
-        <InlineFailure
-          failure={lockFailure}
-          title="Scoring is still unlocked"
-          onRetry={() => void lockScoring()}
-          busy={pending || locking}
-          onDismiss={() => setLockFailure(null)}
-        />
-      )}
-      {hidden && (
-        <p className="admin-result-notice">
-          This event is hidden. Publishing results keeps the event visible to
-          admins only.
-        </p>
-      )}
+      <div className="admin-stack">
+        {error && <Notice tone="danger">{error}</Notice>}
+        {lockFailure && !input.scoringLocked && (
+          <InlineFailure
+            failure={lockFailure}
+            title="Scoring is still unlocked"
+            onRetry={() => void lockScoring()}
+            busy={pending || locking}
+            onDismiss={() => setLockFailure(null)}
+          />
+        )}
+        {hidden && (
+          <Notice>
+            This event is hidden, so published results are visible to admins
+            only.
+          </Notice>
+        )}
 
-      {published ? (
-        <div className="admin-results-actions">
-          <Link className="fi-transport" to={publicUrl}>
-            View published results
-          </Link>
-          <button
-            className="fi-key"
-            onClick={() => setCorrecting(true)}
-            disabled={pending}
-          >
-            Correct results
-          </button>
-        </div>
-      ) : (
-        !reviewing && (
-          <div className="admin-results-preparation">
-            <div>
-              <h3>
-                {readiness.ready
-                  ? "Your results are ready for review"
-                  : "Before you publish"}
-              </h3>
-              {readiness.blockers.length > 0 ? (
-                <ul>
-                  {readiness.blockers.map((blocker) => (
-                    <li key={blocker}>{blocker}</li>
-                  ))}
-                </ul>
-              ) : (
-                <p>
-                  All required winners are saved. Review what participants will
-                  see.
-                </p>
-              )}
-            </div>
-            <div className="admin-results-actions">
-              {!input.teams.some((team) => !team.hidden) && onTeams && (
-                <button className="fi-key" onClick={onTeams}>
-                  Add projects
-                </button>
-              )}
-              {input.status === "active" && (
-                <button
-                  className="fi-key"
-                  onClick={() => void perform(onFinish)}
-                  disabled={pending}
-                >
-                  Finish event
-                </button>
-              )}
-              {input.status === "upcoming" && (
-                <p>The event has not started yet.</p>
-              )}
-              {isHackathon && !input.scoringLocked && (
-                <button
-                  className="fi-key"
-                  onClick={() => void lockScoring()}
-                  disabled={pending || locking}
-                >
-                  {locking ? "Locking…" : "Lock scoring"}
-                </button>
-              )}
-              {isHackathon && readiness.awards.length === 0 && (
-                <button className="fi-key" onClick={onPrizes}>
-                  Configure prizes
-                </button>
-              )}
-              <button
-                className={readiness.ready ? "fi-key" : "fi-transport"}
-                onClick={onEdit}
-                disabled={!canEdit || pending}
+        {published ? (
+          <div className="admin-results-actions">
+            <ButtonLink variant="primary" icon="eye" to={publicUrl}>
+              View published results
+            </ButtonLink>
+            {!correcting && (
+              <Button
+                icon="pencil"
+                onClick={() => setCorrecting(true)}
+                disabled={pending}
               >
-                {readiness.selectedCount ? "Edit winners" : "Choose winners"}
-              </button>
-              {readiness.ready && (
-                <button
-                  className="fi-transport"
-                  onClick={() => {
-                    setError("");
-                    setReviewing(true);
-                  }}
-                >
-                  Review and publish
-                </button>
-              )}
-            </div>
+                Correct results
+              </Button>
+            )}
           </div>
-        )
-      )}
+        ) : (
+          !reviewing && (
+            <>
+              {(readiness.blockers.length > 0 || !hasVisibleTeams) && (
+                <Notice
+                  tone="warning"
+                  title="Before you publish"
+                  actions={fixActions.length > 0 ? fixActions : undefined}
+                >
+                  <ul className="list-disc pl-5">
+                    {!hasVisibleTeams && (
+                      <li>Add at least one visible project.</li>
+                    )}
+                    {readiness.blockers.map((blocker) => (
+                      <li key={blocker}>{blocker}</li>
+                    ))}
+                    {input.status === "upcoming" && (
+                      <li>The event has not started yet.</li>
+                    )}
+                  </ul>
+                </Notice>
+              )}
+              <div className="admin-results-actions">
+                <Button
+                  variant={readiness.ready ? "secondary" : "primary"}
+                  icon={readiness.selectedCount ? "pencil" : "trophy"}
+                  onClick={onEdit}
+                  disabled={!canEdit || pending}
+                >
+                  {readiness.selectedCount ? "Edit winners" : "Choose winners"}
+                </Button>
+                {readiness.ready && (
+                  <Button
+                    variant="primary"
+                    onClick={() => {
+                      setError("");
+                      setReviewing(true);
+                    }}
+                  >
+                    Review and publish
+                  </Button>
+                )}
+              </div>
+            </>
+          )
+        )}
+      </div>
 
       {correcting && (
         <section
@@ -286,20 +298,21 @@ export function ResultsTab({
             <p>Before republishing: {readiness.blockers.join(" ")}</p>
           )}
           <div className="admin-results-actions">
-            <button
-              className="fi-transport"
-              disabled={pending}
+            <Button
+              variant="danger"
+              busy={pending}
+              busyLabel="Withdrawing…"
               onClick={() => void perform(onWithdraw)}
             >
-              {pending ? "Withdrawing…" : "Withdraw results"}
-            </button>
-            <button
-              className="fi-key"
+              Withdraw results
+            </Button>
+            <Button
+              variant="ghost"
               disabled={pending}
               onClick={() => setCorrecting(false)}
             >
               Keep published
-            </button>
+            </Button>
           </div>
         </section>
       )}
@@ -309,10 +322,7 @@ export function ResultsTab({
           <h3 ref={reviewHeading} tabIndex={-1}>
             Review results for {eventName}
           </h3>
-          <p>
-            These saved winners will appear on the event page when you publish.
-            Saving winner selections alone does not publish them.
-          </p>
+          <p>Publishing shows these saved winners on the event page.</p>
           {readiness.optionalUnassigned.length > 0 && (
             <p>
               Optional categories without awards:{" "}
@@ -323,10 +333,14 @@ export function ResultsTab({
             </p>
           )}
           {!readiness.ready && (
-            <p role="alert">
-              The event changed while you were reviewing.{" "}
-              {readiness.blockers.join(" ")}
-            </p>
+            <div role="alert" className="mt-4">
+              <Notice
+                tone="warning"
+                title="The event changed while you were reviewing"
+              >
+                {readiness.blockers.join(" ")}
+              </Notice>
+            </div>
           )}
         </div>
       )}
@@ -342,7 +356,9 @@ export function ResultsTab({
           )}
         </div>
         {savedResults.awards.length === 0 ? (
-          <p>No prize awards are configured for this event.</p>
+          <p className="admin-subtle mt-4">
+            No prizes are configured for this event.
+          </p>
         ) : (
           <dl>
             {savedResults.awards.map((award) => (
@@ -353,7 +369,11 @@ export function ResultsTab({
                 </dt>
                 <dd>
                   {award.team?.name ??
-                    (award.required ? "Winner needed" : "No award selected")}
+                    (award.required ? (
+                      <Badge tone="warning">Winner needed</Badge>
+                    ) : (
+                      <span className="admin-subtle">No award selected</span>
+                    ))}
                 </dd>
               </div>
             ))}
@@ -361,30 +381,27 @@ export function ResultsTab({
         )}
       </div>
 
-      <footer className="admin-results-actions">
-        {reviewing ? (
-          <>
-            <button
-              className="fi-transport"
-              disabled={pending || !readiness.ready}
-              onClick={() => void perform(onPublish)}
-            >
-              {pending ? "Publishing…" : "Publish results"}
-            </button>
-            <button
-              className="fi-key"
-              disabled={pending}
-              onClick={() => setReviewing(false)}
-            >
-              Back to results
-            </button>
-          </>
-        ) : (
-          <button className="fi-key" onClick={onScores}>
-            Review scores
-          </button>
-        )}
-      </footer>
+      {reviewing && (
+        <footer className="admin-results-actions">
+          <Button
+            variant="primary"
+            icon="upload"
+            disabled={!readiness.ready}
+            busy={pending}
+            busyLabel="Publishing…"
+            onClick={() => void perform(onPublish)}
+          >
+            Publish results
+          </Button>
+          <Button
+            variant="ghost"
+            disabled={pending}
+            onClick={() => setReviewing(false)}
+          >
+            Cancel review
+          </Button>
+        </footer>
+      )}
     </section>
   );
 }

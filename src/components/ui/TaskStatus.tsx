@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { RecoverableFailure } from "../../lib/operationOutcome";
 import { requestSignIn } from "../../lib/signIn";
 import "./task-status.css";
+import "../../features/admin/admin.css";
 
 /**
  * What we truthfully know about a piece of work. Only show `local` after a
@@ -74,12 +75,12 @@ export function InlineFailure({
         <div className="inline-failure-actions">
           {/* An expired session can't be fixed by retrying; offer sign-in first. Drafts survive the redirect. */}
           {failure?.category === "authentication" && (
-            <button type="button" className="fi-transport" onClick={requestSignIn}>
+            <button type="button" className="admin-button" data-variant="primary" onClick={requestSignIn}>
               Sign in again
             </button>
           )}
           {onRetry && failure?.category !== "authentication" && (
-            <button type="button" className="fi-key" onClick={onRetry} disabled={busy}>
+            <button type="button" className="admin-button" data-size="sm" onClick={onRetry} disabled={busy}>
               {busy ? "Trying again…" : retryLabel}
             </button>
           )}

@@ -1,6 +1,9 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import type { Id } from "../../../../convex/_generated/dataModel";
+import { ConfirmDialog } from "../../../components/ui/ConfirmDialog";
+import { Badge, Button, EmptyState, Field, Notice, inputClass } from "../ui";
+import "./WinnerEditor.css";
 
 type CategoryWinner = { category: string; teamId: Id<"teams"> };
 type Ranking = {
@@ -53,6 +56,7 @@ export function DemoDayWinnersPanel({
     ),
   );
   const [award, setAward] = useState("overall");
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
   const metrics = new Map(rankings.map((row) => [String(row.teamId), row]));
   const visibleTeams = teams
     .filter((team) => !team.hidden)
@@ -79,12 +83,19 @@ export function DemoDayWinnersPanel({
         (initialCategories[category] || ""),
     );
   const close = () => {
-    if (
-      !submitting &&
-      (!dirty || window.confirm("Discard unsaved winner selections?"))
-    )
-      onClose();
+    if (submitting) return;
+    if (dirty) setConfirmDiscard(true);
+    else onClose();
   };
+  const matchingTeams = visibleTeams.filter((team) =>
+    `${team.name} ${team.courseCode ?? ""}`
+      .toLowerCase()
+      .includes(search.toLowerCase()),
+  );
+  const selectedName = selected
+    ? (teams.find((team) => team._id === selected)?.name ??
+      "Unavailable project")
+    : null;
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!overallWinner) {
@@ -117,108 +128,107 @@ export function DemoDayWinnersPanel({
   };
 
   return (
-    <form
-      className="admin-winner-editor"
-      onSubmit={handleSubmit}
-      aria-busy={submitting}
-    >
-      <header className="admin-results-heading">
-        <div>
-          <h2>Choose winners</h2>
-          <p>
-            Select an award, then choose a project from the standings. Category
-            awards are optional.
-          </p>
-        </div>
-        <button
-          className="fi-key"
-          type="button"
-          onClick={close}
-          disabled={submitting}
-        >
-          Back to results
-        </button>
-      </header>
-      {error && (
-        <p role="alert" className="admin-result-error">
-          {error}
-        </p>
-      )}
-      <fieldset disabled={submitting} className="admin-winner-layout">
-        <label className="admin-search admin-award-picker">
-          Award
-          <select
-            value={award}
-            onChange={(event) => setAward(event.target.value)}
+    <>
+      <form
+        className="admin-winner-editor"
+        onSubmit={handleSubmit}
+        aria-busy={submitting}
+      >
+        <header className="admin-results-heading">
+          <div>
+            <h2>Choose winners</h2>
+            <p>
+              Pick an award, then choose its winner. Projects are sorted by
+              hearts. Category awards are optional.
+            </p>
+          </div>
+          <Button
+            variant="ghost"
+            icon="arrowLeft"
+            onClick={close}
+            disabled={submitting}
           >
-            <option value="overall">Overall winner</option>
-            {categories.map((category) => (
-              <option key={category}>{category}</option>
-            ))}
-          </select>
-        </label>
-        <div className="admin-award-choices">
-          <h3>Awards</h3>
-          {[
-            { key: "overall", label: "Overall winner" },
-            ...categories.map((category) => ({
-              key: category,
-              label: category,
-            })),
-          ].map(({ key, label }) => {
-            const id = key === "overall" ? overallWinner : categoryWinners[key];
-            return (
-              <button
-                type="button"
-                key={key}
-                aria-pressed={award === key}
-                onClick={() => setAward(key)}
-              >
-                <span>{label}</span>{" "}
-                <small>
-                  {teams.find((team) => team._id === id)?.name ??
-                    (key === "overall"
-                      ? "Winner needed"
-                      : "Optional · not selected")}
-                </small>
-              </button>
-            );
-          })}
-        </div>
-        <div className="admin-winner-candidates">
-          <h3>{award === "overall" ? "Overall winner" : award}</h3>
-          <p className="fi-muted">
-            {selected
-              ? `Selected: ${teams.find((team) => team._id === selected)?.name ?? "Unavailable project"}`
-              : "No project selected"}
-          </p>
-          <label className="admin-search">
-            Find a project
-            <input
-              type="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search name or course"
-            />
-          </label>
-          {award !== "overall" && (
-            <button className="fi-key" type="button" onClick={() => choose("")}>
-              Leave this category unawarded
-            </button>
-          )}
-          <div
-            className="admin-candidate-list"
-            role="group"
-            aria-label={`Candidates for ${award === "overall" ? "overall winner" : award}`}
-          >
-            {visibleTeams
-              .filter((team) =>
-                `${team.name} ${team.courseCode ?? ""}`
-                  .toLowerCase()
-                  .includes(search.toLowerCase()),
-              )
-              .map((team) => {
+            Back to results
+          </Button>
+        </header>
+        {error && <Notice tone="danger">{error}</Notice>}
+        <fieldset disabled={submitting} className="admin-winner-layout">
+          <Field label="Award" className="admin-winner-award-select">
+            <select
+              className={inputClass}
+              value={award}
+              onChange={(event) => setAward(event.target.value)}
+            >
+              <option value="overall">Overall winner</option>
+              {categories.map((category) => (
+                <option key={category}>{category}</option>
+              ))}
+            </select>
+          </Field>
+          <div className="admin-award-choices">
+            <h3>Awards</h3>
+            {[
+              { key: "overall", label: "Overall winner" },
+              ...categories.map((category) => ({
+                key: category,
+                label: category,
+              })),
+            ].map(({ key, label }) => {
+              const id =
+                key === "overall" ? overallWinner : categoryWinners[key];
+              return (
+                <button
+                  type="button"
+                  key={key}
+                  aria-pressed={award === key}
+                  onClick={() => setAward(key)}
+                >
+                  <span>{label}</span>{" "}
+                  <small>
+                    {teams.find((team) => team._id === id)?.name ??
+                      (key === "overall"
+                        ? "Winner needed"
+                        : "Optional · not selected")}
+                  </small>
+                </button>
+              );
+            })}
+          </div>
+          <div className="admin-winner-candidates">
+            <h3>{award === "overall" ? "Overall winner" : award}</h3>
+            <p className="admin-winner-selection">
+              {selectedName ? (
+                <>
+                  Selected: <strong>{selectedName}</strong>
+                </>
+              ) : (
+                "No project selected"
+              )}
+            </p>
+            <div className="admin-candidate-tools">
+              <Field label="Find a project" className="min-w-[140px] flex-1">
+                <input
+                  type="search"
+                  className={inputClass}
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder="Search name or course"
+                />
+              </Field>
+              {award !== "overall" && (
+                <Button icon="close" onClick={() => choose("")}>
+                  Leave this category unawarded
+                </Button>
+              )}
+            </div>
+            <div
+              className="admin-candidate-list"
+              role="group"
+              aria-label={`Candidates for ${award === "overall" ? "overall winner" : award}`}
+            >
+              {matchingTeams.map((team) => {
                 const row = metrics.get(String(team._id));
+                const hearts = row?.cleanScore ?? 0;
                 return (
                   <label className="admin-candidate" key={team._id}>
                     <input
@@ -229,44 +239,54 @@ export function DemoDayWinnersPanel({
                       onChange={() => choose(team._id)}
                     />
                     <span>
-                      <strong>{team.name}</strong>
-                      <small>
-                        {team.courseCode}
-                        {row?.flagged ? " · Flagged for review" : ""}
-                      </small>
+                      <strong>{team.name}</strong>{" "}
+                      {row?.flagged && (
+                        <Badge tone="warning">Flagged for review</Badge>
+                      )}
+                      {team.courseCode && <small>{team.courseCode}</small>}
                     </span>
                     <span className="admin-candidate-score">
-                      {row?.cleanScore ?? 0}
-                      <small>clean appreciations</small>
+                      {hearts}
+                      <small>counted {hearts === 1 ? "heart" : "hearts"}</small>
                     </span>
                   </label>
                 );
               })}
-            {!visibleTeams.some((team) =>
-              `${team.name} ${team.courseCode ?? ""}`
-                .toLowerCase()
-                .includes(search.toLowerCase()),
-            ) && <p>No projects match this search.</p>}
+              {matchingTeams.length === 0 && (
+                <EmptyState title="No projects match this search" />
+              )}
+            </div>
           </div>
-        </div>
-      </fieldset>
-      <footer className="admin-results-actions">
-        <button
-          type="submit"
-          disabled={submitting || !overallWinner}
-          className="fi-transport"
-        >
-          {submitting ? "Saving…" : "Save and review"}
-        </button>
-        <button
-          type="button"
-          disabled={submitting}
-          onClick={close}
-          className="fi-key"
-        >
-          Cancel
-        </button>
-      </footer>
-    </form>
+        </fieldset>
+        <footer className="admin-winner-footer">
+          <Button variant="ghost" disabled={submitting} onClick={close}>
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            variant="primary"
+            disabled={!overallWinner}
+            busy={submitting}
+            busyLabel="Saving…"
+          >
+            Save and review
+          </Button>
+        </footer>
+      </form>
+      <ConfirmDialog
+        open={confirmDiscard}
+        title="Discard unsaved winner selections?"
+        confirmLabel="Discard changes"
+        cancelLabel="Keep editing"
+        tone="danger"
+        onCancel={() => setConfirmDiscard(false)}
+        onConfirm={() => {
+          setConfirmDiscard(false);
+          onClose();
+        }}
+      >
+        <p>Your winner choices will not be saved.</p>
+      </ConfirmDialog>
+    </>
   );
 }

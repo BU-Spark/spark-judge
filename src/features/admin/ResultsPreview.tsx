@@ -9,7 +9,9 @@ import type {
   ResultsMode,
 } from "../../../shared/resultReadiness";
 import type { Id } from "../../../convex/_generated/dataModel";
-import "./admin.fi.css";
+import { Button, Checkbox, Field, Segmented, inputClass } from "./ui";
+import "./admin.css";
+import "./results.css";
 
 const eventId = "sample-event" as Id<"events">;
 const teams = [
@@ -70,32 +72,36 @@ export default function ResultsPreview() {
   const [mode, setMode] = useState<ResultsMode>("hackathon");
   const [revision, setRevision] = useState(0);
   return (
-    <div className="fi-admin-shell p-4 sm:p-6">
-      <div className="admin-event-filters">
-        <div>
-          <h1 className="text-2xl font-semibold">Results workflow preview</h1>
-          <p>Sample data only. Actions here do not change any event.</p>
+    <div className="mx-auto w-full max-w-[96rem] p-4 sm:p-6">
+      <div className="admin-section mb-6" data-tone="quiet">
+        <div className="admin-section-header">
+          <div>
+            <h1 className="text-2xl font-semibold">Results workflow preview</h1>
+            <p>Sample data only. Actions here do not change any event.</p>
+          </div>
         </div>
-        <label className="admin-search">
-          Event format
-          <select
-            value={mode}
-            onChange={(event) => {
-              setMode(event.target.value as ResultsMode);
-              setRevision((value) => value + 1);
-            }}
+        <div className="flex flex-wrap items-end gap-4">
+          <Field label="Event format" className="min-w-[200px]">
+            <select
+              className={inputClass}
+              value={mode}
+              onChange={(event) => {
+                setMode(event.target.value as ResultsMode);
+                setRevision((value) => value + 1);
+              }}
+            >
+              <option value="hackathon">Hackathon</option>
+              <option value="demo_day">Demo Day</option>
+              <option value="code_and_tell">Code &amp; Tell</option>
+            </select>
+          </Field>
+          <Button
+            icon="refresh"
+            onClick={() => setRevision((value) => value + 1)}
           >
-            <option value="hackathon">Hackathon</option>
-            <option value="demo_day">Demo Day</option>
-            <option value="code_and_tell">Code &amp; Tell</option>
-          </select>
-        </label>
-        <button
-          className="fi-key"
-          onClick={() => setRevision((value) => value + 1)}
-        >
-          Reset sample
-        </button>
+            Reset sample
+          </Button>
+        </div>
       </div>
       <PreviewEvent key={`${mode}-${revision}`} mode={mode} />
     </div>
@@ -179,28 +185,24 @@ function PreviewEvent({ mode }: { mode: ResultsMode }) {
     );
   return (
     <>
-      <div className="admin-event-nav flex flex-wrap gap-2 mb-4">
-        <button className="fi-key" onClick={() => setScores(false)}>
-          Results
-        </button>
-        <button className="fi-key" onClick={() => setScores(true)}>
-          Scores
-        </button>
-        <label className="flex items-center gap-2">
-          <input
-            type="checkbox"
-            checked={failNext}
-            onChange={(event) => setFailNext(event.target.checked)}
-          />
-          Simulate publication failure
-        </label>
+      <div className="mb-4 flex flex-wrap items-center gap-4">
+        <Segmented
+          label="Results view"
+          value={scores ? "rankings" : "winners"}
+          options={[
+            { value: "rankings", label: "Rankings" },
+            { value: "winners", label: "Winners" },
+          ]}
+          onChange={(value) => setScores(value === "rankings")}
+        />
+        <Checkbox
+          checked={failNext}
+          onChange={setFailNext}
+          label="Simulate publication failure"
+        />
       </div>
       {scores ? (
-        <ScoringDashboard
-          scores={detailedScores}
-          viewMode="table"
-          setViewMode={() => {}}
-        />
+        <ScoringDashboard scores={detailedScores} />
       ) : (
         <ResultsTab
           input={input}

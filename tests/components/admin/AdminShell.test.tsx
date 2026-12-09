@@ -28,7 +28,7 @@ describe("admin route access", () => {
   it("requires sign-in before showing the workspace", () => {
     renderAdmin(null, false);
     expect(
-      screen.getByRole("heading", { name: "Sign In Required" }),
+      screen.getByRole("heading", { name: "Sign in required" }),
     ).toBeInTheDocument();
     expect(
       screen.queryByText("Private event management"),
@@ -46,7 +46,7 @@ describe("admin route access", () => {
   it("waits for the role check before showing private content", () => {
     renderAdmin({ name: "Admin" }, undefined);
     expect(screen.getByRole("status")).toHaveTextContent(
-      "Verifying admin access",
+      "Checking admin access",
     );
     expect(
       screen.queryByText("Private event management"),

@@ -5,13 +5,23 @@ import { errorMessage } from "../../../lib/operationOutcome";
 import { isAutomaticPrize } from "../../../../shared/prizeEntries";
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
-import { InlineFailure } from "../../../components/ui/TaskStatus";
+import {
+  Badge,
+  Button,
+  Checkbox,
+  Field,
+  Notice,
+  Section,
+  Segmented,
+  inputClass,
+} from "../ui";
 import {
   createTeamCsvTemplate,
   parseTeamCsv,
   type ParsedTeamCsvRow,
 } from "./teamCsv";
 import { DevpostImport } from "./DevpostImport";
+import "./AddTeamPanel.css";
 
 type PreparedTeamCsvRow = ParsedTeamCsvRow & {
   prizeIds: Id<"prizes">[];
@@ -31,6 +41,8 @@ type CsvImportNotice = {
   partialDetails?: string[];
 };
 
+type ImportSource = "devpost" | "csv";
+
 const MAX_VISIBLE_IMPORT_DETAILS = 5;
 
 function ImportDetailGroup({
@@ -44,19 +56,39 @@ function ImportDetailGroup({
 }) {
   const hidden = details.length - MAX_VISIBLE_IMPORT_DETAILS;
   return (
-    <div className="mt-2 space-y-1 text-xs fi-muted">
-      <p className="font-medium fi-ink">{title}</p>
+    <div className="admin-import-group">
+      <p className="admin-import-group-title">{title}</p>
       {hint && <p>{hint}</p>}
-      {details.slice(0, MAX_VISIBLE_IMPORT_DETAILS).map((detail) => (
-        <p key={detail}>{detail}</p>
-      ))}
-      {hidden > 0 && (
-        <p>
-          +{hidden} more row{hidden === 1 ? "" : "s"}
-        </p>
-      )}
+      <ul>
+        {details.slice(0, MAX_VISIBLE_IMPORT_DETAILS).map((detail) => (
+          <li key={detail}>{detail}</li>
+        ))}
+        {hidden > 0 && (
+          <li>
+            +{hidden} more row{hidden === 1 ? "" : "s"}
+          </li>
+        )}
+      </ul>
     </div>
   );
+}
+
+function prizeTypeLabel(prize: any) {
+  const parts = [prize.track, prize.sponsorName].filter(Boolean);
+  const suffix = (values: unknown[]) =>
+    values.length ? ` · ${values.join(" · ")}` : "";
+  switch (prize.type) {
+    case "general":
+      return "General prize";
+    case "track":
+      return `Track prize${suffix([prize.track].filter(Boolean))}`;
+    case "sponsor":
+      return `Sponsor prize${suffix([prize.sponsorName].filter(Boolean))}`;
+    case "track_sponsor":
+      return `Track and sponsor prize${suffix(parts)}`;
+    default:
+      return undefined;
+  }
 }
 
 function normalizeLookupKey(value: string) {
@@ -95,11 +127,14 @@ export function AddTeamPanel({
   const isDemoDay = eventMode === "demo_day";
   const isCodeAndTell = eventMode === "code_and_tell";
   const isHackathon = !isDemoDay && !isCodeAndTell;
-  const entityLabel = isCodeAndTell ? "Project" : "Team";
+  const entityLabel = eventMode === "hackathon" || !eventMode ? "Team" : "Project";
   const isBulkImportMode = panelMode === "bulk" && !editingTeam;
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [importingCsv, setImportingCsv] = useState(false);
+  const [importSource, setImportSource] = useState<ImportSource>(
+    isHackathon ? "devpost" : "csv",
+  );
   const [formData, setFormData] = useState({
     name: "",
     description: "",
@@ -520,7 +555,7 @@ export function AddTeamPanel({
             prizeIds: selectedPrizeIds as Id<"prizes">[],
           });
         }
-        toast.success(`${entityLabel} updated successfully!`);
+        toast.success(`${entityLabel} updated.`);
       } else {
         if (createdTeamCheckpoint) {
           // The team already exists from the previous attempt; only prizes are retried.
@@ -559,7 +594,7 @@ export function AddTeamPanel({
           }
         }
         setCreatedTeamCheckpoint(null);
-        toast.success(`${entityLabel} added successfully!`);
+        toast.success(`${entityLabel} added.`);
       }
       onClose();
     } catch (error: any) {
@@ -571,505 +606,376 @@ export function AddTeamPanel({
     }
   };
 
-  const renderUrlFields = () => (
+
+  const entityNoun = entityLabel.toLowerCase();
+  const csvRowCount = csvImportPlan?.rows.length ?? 0;
+  const importButtonLabel = !csvImportPlan
+    ? ""
+    : csvImportPlan.rows.every((row) => row.createdTeamId)
+      ? "Retry prize entries"
+      : csvImportPlan.rows.some((row) => row.createdTeamId)
+        ? `Retry ${csvRowCount} row${csvRowCount === 1 ? "" : "s"}`
+        : `Import ${csvRowCount} ${entityNoun}${csvRowCount === 1 ? "" : "s"}`;
+  const title = editingTeam
+    ? `Edit ${editingTeam.name || entityNoun}`
+    : isBulkImportMode
+      ? `Import ${entityNoun}s`
+      : `Add ${entityNoun}`;
+  const setField = (field: keyof typeof formData) => (
+    event: React.ChangeEvent<
+      HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
+    >,
+  ) => setFormData({ ...formData, [field]: event.target.value });
+
+  const urlFields = (
     <>
-      <div>
-        <label className="block text-sm font-medium fi-ink mb-2">
-          Project URL{" "}
-          <span className="fi-muted text-xs">(optional)</span>
-        </label>
+      <Field label="Project URL" optional>
         <input
           type="url"
           value={formData.projectUrl}
-          onChange={(e) =>
-            setFormData({ ...formData, projectUrl: e.target.value })
-          }
-          className="input w-full"
+          onChange={setField("projectUrl")}
+          className={inputClass}
           placeholder="https://example.com/project"
         />
-      </div>
-      <div>
-        <label className="block text-sm font-medium fi-ink mb-2">
-          GitHub URL{" "}
-          <span className="fi-muted text-xs">(optional)</span>
-        </label>
+      </Field>
+      <Field label="GitHub URL" optional>
         <input
           type="url"
           value={formData.githubUrl}
-          onChange={(e) =>
-            setFormData({ ...formData, githubUrl: e.target.value })
-          }
-          className="input w-full"
+          onChange={setField("githubUrl")}
+          className={inputClass}
           placeholder="https://github.com/team/project"
         />
-      </div>
+      </Field>
     </>
   );
 
-  return (
-    <div className="w-full h-full">
-      <div className="relative w-full h-full rounded-lg border border-border fi-surface flex flex-col overflow-hidden">
-        <div className="px-5 py-4 border-b border-border bg-muted/20 shrink-0">
-          <button
-            onClick={onClose}
-            className="absolute top-4 right-4 p-2 rounded-lg hover:bg-muted transition-colors"
-          >
-            <svg
-              className="w-5 h-5"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
+  const prizeListMessage = prizesLoading
+    ? "Loading prizes…"
+    : (eventPrizes?.length || 0) === 0
+      ? "This event has no prizes."
+      : eligiblePrizes.length === 0
+        ? "Select a track to see its prizes."
+        : filteredPrizes.length === 0
+          ? "No prizes from this sponsor."
+          : null;
+
+  const prizeEntries = (
+    <fieldset className="admin-team-fieldset">
+      <legend>Prize entries</legend>
+      <div className="grid gap-3">
+        {sponsorOptions.length > 0 && (
+          <Field label="Sponsor">
+            <select
+              value={sponsorFilter}
+              onChange={(e) => setSponsorFilter(e.target.value)}
+              className={inputClass}
             >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M6 18L18 6M6 6l12 12"
-              />
-            </svg>
-          </button>
-          <h3 className="text-xl fi-zone font-bold fi-ink">
-            {editingTeam
-              ? `Edit ${entityLabel}`
-              : isBulkImportMode
-                ? `Bulk Import ${entityLabel}s`
-                : `Create ${entityLabel}`}
-          </h3>
-          <p className="mt-1 text-sm fi-muted">
-            {editingTeam
-              ? `Editing existing ${entityLabel.toLowerCase()} details.`
-              : isBulkImportMode
-                ? `Upload a CSV to create ${entityLabel.toLowerCase()}s in bulk.`
-                : `Create one ${entityLabel.toLowerCase()} manually.`}
-          </p>
-        </div>
-        <div className="flex-1 overflow-y-auto">
-          {/* Outside the form: its confirmation dialog has a form of its own. */}
-          {isBulkImportMode && isHackathon && !prizesLoading && (
-            <div className="px-5 pt-5">
-              <DevpostImport
-                eventId={eventId}
-                tracks={tracks || []}
-                prizes={eventPrizes || []}
-                existingTeams={existingTeams || []}
-              />
-            </div>
+              <option value="">All sponsors</option>
+              {sponsorOptions.map((sponsorName) => (
+                <option key={sponsorName} value={sponsorName}>
+                  {sponsorName}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
+        <ul className="admin-prize-list">
+          {prizeListMessage && (
+            <li className="admin-prize-empty">{prizeListMessage}</li>
           )}
-          <form onSubmit={handleSubmit} className="p-5 space-y-4">
-            {isBulkImportMode && (
-              <div className="rounded-lg border border-border bg-muted/10 p-4 space-y-3">
-                <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-                  <div className="space-y-1">
-                    <h4 className="text-sm font-semibold fi-ink">
-                      Bulk Import From CSV
-                    </h4>
-                    <p className="text-sm fi-muted">
-                      Upload a spreadsheet instead of entering{" "}
-                      {entityLabel.toLowerCase()}s one at a time.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleDownloadTemplate}
-                    className="fi-key text-sm"
-                  >
-                    Download Template
-                  </button>
-                </div>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept=".csv,text/csv"
-                  aria-label="Team CSV file"
-                  onChange={handleCsvFileChange}
-                  className="hidden"
-                />
-                <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
-                  <button
-                    type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    disabled={importingCsv || (isHackathon && !!prizesLoading)}
-                    className="fi-key"
-                  >
-                    Choose CSV
-                  </button>
-                  <div className="min-w-0 flex-1 text-sm fi-muted">
-                    {csvImportPlan
-                      ? `${csvImportPlan.fileName} loaded with ${csvImportPlan.rows.length} ${entityLabel.toLowerCase()}${csvImportPlan.rows.length === 1 ? "" : "s"}.`
-                      : isDemoDay
-                        ? "Required columns: name, courseCode. Optional: description, members, projectUrl, githubUrl."
-                        : isCodeAndTell
-                          ? "Required columns: name, entrantEmails. Optional: description, members, projectUrl, githubUrl."
-                          : "Required columns: name, track. Optional: description, members, projectUrl, githubUrl, prizes."}
-                  </div>
-                  {csvImportPlan && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={handleImportCsv}
-                        disabled={
-                          importingCsv || (isHackathon && !!prizesLoading)
-                        }
-                        className="fi-transport"
-                      >
-                        {importingCsv
-                          ? "Importing..."
-                          : csvImportPlan.rows.every((row) => row.createdTeamId)
-                            ? "Retry prize entries"
-                            : csvImportPlan.rows.some((row) => row.createdTeamId)
-                              ? `Retry ${csvImportPlan.rows.length} row${csvImportPlan.rows.length === 1 ? "" : "s"}`
-                              : `Import ${csvImportPlan.rows.length} ${entityLabel}${csvImportPlan.rows.length === 1 ? "" : "s"}`}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={resetCsvImport}
-                        disabled={importingCsv}
-                        className="fi-key"
-                      >
-                        Clear
-                      </button>
-                    </>
-                  )}
-                </div>
-                <p className="text-xs fi-muted">
-                  {isDemoDay
-                    ? "When provided, use semicolons inside the `members` cell, or provide separate `member1`, `member2`, ... columns."
-                    : isCodeAndTell
-                      ? "Use semicolons or commas inside the `entrantEmails` cell. `members` remains optional."
-                      : "When provided, use semicolons inside the `members` and `prizes` cells, or provide separate `member1`, `member2`, ... columns. Prize names must match this event's prize names exactly."}
-                </p>
-                {!!prizesLoading && isHackathon && (
-                  <p className="text-xs fi-muted">
-                    Waiting for prizes to load before imports can run.
-                  </p>
-                )}
-                {csvImportNotice && (
-                  <div
-                    role={csvImportNotice.tone === "error" ? "alert" : "status"}
-                    className={`rounded-lg border p-3 ${
-                      csvImportNotice.tone === "error"
-                        ? "border-red-500/30 bg-red-500/5"
-                        : csvImportNotice.tone === "success"
-                          ? "border-emerald-500/30 bg-emerald-500/5"
-                          : "border-border fi-surface"
-                    }`}
-                  >
-                    <p className="text-sm font-medium fi-ink">
-                      {csvImportNotice.summary}
-                    </p>
-                    {csvImportNotice.details.length > 0 && (
-                      <ImportDetailGroup
-                        title={`Not created (${csvImportNotice.details.length})`}
-                        details={csvImportNotice.details}
-                      />
-                    )}
-                    {(csvImportNotice.partialDetails?.length ?? 0) > 0 && (
-                      <ImportDetailGroup
-                        title={`Created, but prizes not saved (${csvImportNotice.partialDetails!.length})`}
-                        hint={`These ${entityLabel.toLowerCase()}s exist. Retrying only saves their prize entries.`}
-                        details={csvImportNotice.partialDetails!}
-                      />
-                    )}
-                  </div>
-                )}
-              </div>
-            )}
-            {!isBulkImportMode ? (
-              <>
-                <div>
-                  <label className="block text-sm font-medium fi-ink mb-2">
-                    {entityLabel} Name <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={formData.name}
-                    onChange={(e) =>
-                      setFormData({ ...formData, name: e.target.value })
-                    }
-                    className="input w-full"
-                    placeholder="Code Crusaders"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium fi-ink mb-2">
-                    Description{" "}
-                    <span className="fi-muted text-xs">
-                      (optional)
-                    </span>
-                  </label>
-                  <textarea
-                    value={formData.description}
-                    onChange={(e) =>
-                      setFormData({ ...formData, description: e.target.value })
-                    }
-                    rows={2}
-                    className="input w-full min-h-[80px] py-2 resize-none"
-                    placeholder="AI-powered study assistant"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium fi-ink mb-2">
-                    Members (comma-separated){" "}
-                    <span className="fi-muted text-xs">
-                      (optional)
-                    </span>
-                  </label>
-                  <input
-                    type="text"
-                    value={formData.members}
-                    onChange={(e) =>
-                      setFormData({ ...formData, members: e.target.value })
-                    }
-                    className="input w-full"
-                    placeholder="Alice Smith, Bob Johnson, Carol Lee"
-                  />
-                </div>
-                {isCodeAndTell && (
-                  <div>
-                    <label className="block text-sm font-medium fi-ink mb-2">
-                      Entrant Emails <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={formData.entrantEmails}
-                      onChange={(e) =>
-                        setFormData({
-                          ...formData,
-                          entrantEmails: e.target.value,
-                        })
-                      }
-                      className="input w-full"
-                      placeholder="alice@example.com, bob@example.com"
-                    />
-                    <p className="mt-1 text-xs fi-muted">
-                      Users tied to these emails can sign in and vote, but they
-                      cannot rank this project.
-                    </p>
-                  </div>
-                )}
-                {isDemoDay ? (
-                  <div className="space-y-4">
-                    <div>
-                      <label className="block text-sm font-medium fi-ink mb-2">
-                        Course <span className="text-red-500">*</span>
-                      </label>
-                      <select
-                        required
-                        value={formData.courseCode}
-                        onChange={(e) =>
-                          setFormData({
-                            ...formData,
-                            courseCode: e.target.value,
-                          })
-                        }
-                        className="input w-full"
-                      >
-                        <option value="">Select course...</option>
-                        {(courseCodes || []).map((code) => (
-                          <option key={code} value={code}>
-                            {code}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    {renderUrlFields()}
-                  </div>
-                ) : isHackathon ? (
-                  <div className="space-y-4">
-                    <div>
-                      <label className="block text-sm font-medium fi-ink mb-2">
-                        Track <span className="text-red-500">*</span>
-                      </label>
-                      <select
-                        required
-                        value={formData.track}
-                        onChange={(e) =>
-                          setFormData({ ...formData, track: e.target.value })
-                        }
-                        className="input w-full"
-                      >
-                        <option value="">Select track...</option>
-                        {(tracks || []).map((trackOption) => (
-                          <option key={trackOption} value={trackOption}>
-                            {trackOption}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    {renderUrlFields()}
-                    <div>
-                      <label className="block text-sm font-medium fi-ink mb-2">
-                        Prize Submissions
-                      </label>
-                      <div className="mb-2">
-                        <label className="block text-xs font-medium fi-muted mb-1">
-                          Sponsor Filter
-                        </label>
-                        <select
-                          value={sponsorFilter}
-                          onChange={(e) => setSponsorFilter(e.target.value)}
-                          className="input w-full"
-                        >
-                          <option value="">All sponsors</option>
-                          {sponsorOptions.map((sponsorName) => (
-                            <option key={sponsorName} value={sponsorName}>
-                              {sponsorName}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                      <div className="rounded-lg border border-border overflow-hidden fi-surface max-h-56 overflow-y-auto">
-                        <div className="w-full">
-                          {prizesLoading && (
-                            <div className="p-4 text-sm fi-muted border-t border-border first:border-t-0">
-                              Loading prizes...
-                            </div>
-                          )}
-                          {!prizesLoading &&
-                            (eventPrizes?.length || 0) === 0 && (
-                              <div className="p-4 text-sm fi-muted border-t border-border first:border-t-0">
-                                No prizes configured for this event.
-                              </div>
-                            )}
-                          {!prizesLoading &&
-                            (eventPrizes?.length || 0) > 0 &&
-                            eligiblePrizes.length === 0 && (
-                              <div className="p-4 text-sm fi-muted border-t border-border first:border-t-0">
-                                Select a track to see track-specific prizes.
-                              </div>
-                            )}
-                          {!prizesLoading &&
-                            eligiblePrizes.length > 0 &&
-                            filteredPrizes.length === 0 && (
-                              <div className="p-4 text-sm fi-muted border-t border-border first:border-t-0">
-                                No prizes match this sponsor filter.
-                              </div>
-                            )}
-                          {filteredPrizes.map((prize: any) => {
-                            const automatic = isAutomaticPrize(prize);
-                            const checked = automatic || selectedPrizeIds.includes(String(prize._id));
-                            return (
-                              <label
-                                key={prize._id}
-                                className={`flex items-start gap-3 px-4 py-3 cursor-pointer transition-colors relative group border-t border-border first:border-t-0 ${
-                                  checked
-                                    ? "bg-teal-500/10 border-l-2 border-l-teal-500"
-                                    : "hover:bg-muted/20 border-l-2 border-l-transparent"
-                                }`}
-                              >
-                                <input
-                                  type="checkbox"
-                                  checked={checked}
-                                  disabled={automatic}
-                                  onChange={(e) => {
-                                    const id = String(prize._id);
-                                    if (e.target.checked) {
-                                      setSelectedPrizeIds((prev) =>
-                                        prev.includes(id)
-                                          ? prev
-                                          : [...prev, id],
-                                      );
-                                    } else {
-                                      setSelectedPrizeIds((prev) =>
-                                        prev.filter((value) => value !== id),
-                                      );
-                                    }
-                                  }}
-                                  className="mt-1 h-4 w-4 rounded border-border text-primary focus:ring-primary"
-                                />
-                                <div className="flex-1">
-                                  <p className="text-sm font-medium fi-ink">
-                                    {prize.name}
-                                    {automatic && <span className="ml-2 text-xs fi-muted">Entered automatically</span>}
-                                  </p>
-                                  <p className="text-xs fi-muted">
-                                    {prize.type === "general" &&
-                                      "General prize"}
-                                    {prize.type === "track" &&
-                                      `Track prize${prize.track ? ` · ${prize.track}` : ""}`}
-                                    {prize.type === "sponsor" &&
-                                      `Sponsor prize${prize.sponsorName ? ` · ${prize.sponsorName}` : ""}`}
-                                    {prize.type === "track_sponsor" &&
-                                      `Track + Sponsor${prize.track ? ` · ${prize.track}` : ""}${
-                                        prize.sponsorName
-                                          ? ` · ${prize.sponsorName}`
-                                          : ""
-                                      }`}
-                                  </p>
-                                </div>
-                              </label>
-                            );
-                          })}
-                        </div>
-                      </div>
-                      <p className="mt-2 text-xs fi-muted">
-                        Track-linked automatic entries are included. Select any additional prizes this team is applying for.
-                      </p>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="space-y-4">{renderUrlFields()}</div>
-                )}
-                {createdTeamCheckpoint && !editingTeam && (
-                  <InlineFailure
-                    title={`${entityLabel} created, but prizes not saved`}
-                    onDismiss={() => {
-                      setCreatedTeamCheckpoint(null);
-                      onClose();
+          {!prizesLoading &&
+            filteredPrizes.map((prize: any) => {
+              const automatic = isAutomaticPrize(prize);
+              const checked =
+                automatic || selectedPrizeIds.includes(String(prize._id));
+              return (
+                <li key={prize._id} data-checked={checked || undefined}>
+                  <Checkbox
+                    checked={checked}
+                    disabled={automatic}
+                    onChange={(nextChecked) => {
+                      const id = String(prize._id);
+                      setSelectedPrizeIds((prev) =>
+                        nextChecked
+                          ? prev.includes(id)
+                            ? prev
+                            : [...prev, id]
+                          : prev.filter((value) => value !== id),
+                      );
                     }}
-                  >
-                    <p className="inline-failure-body">
-                      {createdTeamCheckpoint.prizeError} The {entityLabel.toLowerCase()} already exists;
-                      saving again only updates its prize entries.
-                    </p>
-                  </InlineFailure>
-                )}
-                <div className="flex gap-3 pt-2">
-                  <button
-                    type="submit"
-                    disabled={submitting}
-                    className="flex-1 fi-transport disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    {submitting ? (
-                      <span className="flex items-center justify-center gap-2">
-                        <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                        Saving...
-                      </span>
-                    ) : editingTeam ? (
-                      "Save Changes"
-                    ) : createdTeamCheckpoint ? (
-                      "Retry prize entries"
-                    ) : (
-                      `Create ${entityLabel}`
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={onClose}
-                    disabled={submitting}
-                    className="flex-1 fi-key"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </>
-            ) : (
-              <div className="flex justify-end pt-2">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  disabled={importingCsv}
-                  className="fi-key"
-                >
-                  Close
-                </button>
-              </div>
-            )}
-          </form>
-        </div>
+                    label={
+                      <>
+                        {prize.name}
+                        {automatic && <Badge tone="info">Automatic</Badge>}
+                      </>
+                    }
+                    hint={prizeTypeLabel(prize)}
+                  />
+                </li>
+              );
+            })}
+        </ul>
+        <p className="admin-field-hint">
+          Automatic entries for the {entityNoun}&apos;s track are already
+          checked. Select any other prizes it is entering.
+        </p>
       </div>
+    </fieldset>
+  );
+
+  const csvImport = (
+    <div className="grid gap-4">
+      <div className="grid gap-1">
+        <p className="admin-subtle">
+          {isDemoDay
+            ? "Required columns: name, courseCode. Optional: description, members, projectUrl, githubUrl."
+            : isCodeAndTell
+              ? "Required columns: name, entrantEmails. Optional: description, members, projectUrl, githubUrl."
+              : "Required columns: name, track. Optional: description, members, projectUrl, githubUrl, prizes."}
+        </p>
+        <p className="admin-subtle">
+          {isDemoDay
+            ? "Separate members with semicolons, or use member1, member2, … columns."
+            : isCodeAndTell
+              ? "Separate entrant emails with semicolons or commas."
+              : "Separate members and prizes with semicolons, or use member1, member2, … columns. Prize names must match this event's prizes exactly."}
+        </p>
+      </div>
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".csv,text/csv"
+        aria-label="Team CSV file"
+        onChange={handleCsvFileChange}
+        className="hidden"
+      />
+      <div className="admin-row">
+        <Button
+          icon="upload"
+          onClick={() => fileInputRef.current?.click()}
+          disabled={importingCsv || (isHackathon && !!prizesLoading)}
+        >
+          {csvImportPlan ? "Choose a different file" : "Choose CSV file"}
+        </Button>
+        <Button variant="ghost" icon="download" onClick={handleDownloadTemplate}>
+          Download template
+        </Button>
+      </div>
+      {!!prizesLoading && isHackathon && (
+        <p className="admin-subtle">
+          Loading prizes. You can import once they&apos;re ready.
+        </p>
+      )}
+      {csvImportNotice && (
+        <Notice
+          live
+          tone={
+            csvImportNotice.tone === "error"
+              ? "danger"
+              : csvImportNotice.tone === "success"
+                ? "success"
+                : "info"
+          }
+          title={csvImportNotice.summary}
+        >
+          {(csvImportNotice.details.length > 0 ||
+            (csvImportNotice.partialDetails?.length ?? 0) > 0) && (
+            <>
+              {csvImportNotice.details.length > 0 && (
+                <ImportDetailGroup
+                  title={`Not created (${csvImportNotice.details.length})`}
+                  details={csvImportNotice.details}
+                />
+              )}
+              {(csvImportNotice.partialDetails?.length ?? 0) > 0 && (
+                <ImportDetailGroup
+                  title={`Created, but prizes not saved (${csvImportNotice.partialDetails!.length})`}
+                  hint={`These ${entityNoun}s exist. Retrying only saves their prize entries.`}
+                  details={csvImportNotice.partialDetails!}
+                />
+              )}
+            </>
+          )}
+        </Notice>
+      )}
+      {csvImportPlan && (
+        <div className="admin-row">
+          <Button
+            variant="primary"
+            onClick={handleImportCsv}
+            disabled={isHackathon && !!prizesLoading}
+            busy={importingCsv}
+            busyLabel="Importing…"
+          >
+            {importButtonLabel}
+          </Button>
+          <Button variant="ghost" onClick={resetCsvImport} disabled={importingCsv}>
+            Clear
+          </Button>
+        </div>
+      )}
     </div>
+  );
+
+  return (
+    <Section
+      title={title}
+      headingLevel={3}
+      actions={
+        <Button variant="ghost" iconOnly icon="close" aria-label="Close" onClick={onClose} />
+      }
+    >
+      {isBulkImportMode ? (
+        isHackathon ? (
+          <div className="grid gap-5">
+            <Segmented
+              label="Import source"
+              value={importSource}
+              onChange={setImportSource}
+              options={[
+                { value: "devpost", label: "Devpost export" },
+                { value: "csv", label: "CSV file" },
+              ]}
+            />
+            {/* Both stay mounted so switching keeps a loaded file. */}
+            <div hidden={importSource !== "devpost"}>
+              {prizesLoading ? (
+                <p className="admin-subtle">Loading prizes…</p>
+              ) : (
+                <DevpostImport
+                  eventId={eventId}
+                  tracks={tracks || []}
+                  prizes={eventPrizes || []}
+                  existingTeams={existingTeams || []}
+                />
+              )}
+            </div>
+            <div hidden={importSource !== "csv"}>{csvImport}</div>
+          </div>
+        ) : (
+          csvImport
+        )
+      ) : (
+        <form onSubmit={handleSubmit} className="grid gap-5">
+          <Field label={`${entityLabel} name`}>
+            <input
+              type="text"
+              required
+              value={formData.name}
+              onChange={setField("name")}
+              className={inputClass}
+              placeholder="Code Crusaders"
+            />
+          </Field>
+          <Field label="Description" optional>
+            <textarea
+              value={formData.description}
+              onChange={setField("description")}
+              rows={3}
+              className={inputClass}
+              placeholder="AI-powered study assistant"
+            />
+          </Field>
+          <Field label="Members" hint="Separate names with commas." optional>
+            <input
+              type="text"
+              value={formData.members}
+              onChange={setField("members")}
+              className={inputClass}
+              placeholder="Alice Smith, Bob Johnson, Carol Lee"
+            />
+          </Field>
+          {isCodeAndTell && (
+            <Field
+              label="Entrant emails"
+              hint="Separate with commas. People with these emails can vote but can't rank this project."
+            >
+              <input
+                type="text"
+                required
+                value={formData.entrantEmails}
+                onChange={setField("entrantEmails")}
+                className={inputClass}
+                placeholder="alice@example.com, bob@example.com"
+              />
+            </Field>
+          )}
+          {isDemoDay && (
+            <Field label="Course">
+              <select
+                required
+                value={formData.courseCode}
+                onChange={setField("courseCode")}
+                className={inputClass}
+              >
+                <option value="">Select a course…</option>
+                {(courseCodes || []).map((code) => (
+                  <option key={code} value={code}>
+                    {code}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
+          {isHackathon && (
+            <Field label="Track">
+              <select
+                required
+                value={formData.track}
+                onChange={setField("track")}
+                className={inputClass}
+              >
+                <option value="">Select a track…</option>
+                {(tracks || []).map((trackOption) => (
+                  <option key={trackOption} value={trackOption}>
+                    {trackOption}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
+          {urlFields}
+          {isHackathon && prizeEntries}
+          {createdTeamCheckpoint && !editingTeam && (
+            <Notice
+              tone="danger"
+              title={`${entityLabel} created, but prizes not saved`}
+              actions={
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    setCreatedTeamCheckpoint(null);
+                    onClose();
+                  }}
+                >
+                  Close without prizes
+                </Button>
+              }
+            >
+              {createdTeamCheckpoint.prizeError} The {entityNoun} already
+              exists; saving again only updates its prize entries.
+            </Notice>
+          )}
+          <div className="admin-row">
+            <Button
+              type="submit"
+              variant="primary"
+              busy={submitting}
+              busyLabel="Saving…"
+            >
+              {editingTeam
+                ? "Save changes"
+                : createdTeamCheckpoint
+                  ? "Retry prize entries"
+                  : `Add ${entityNoun}`}
+            </Button>
+            <Button variant="ghost" onClick={onClose} disabled={submitting}>
+              Cancel
+            </Button>
+          </div>
+        </form>
+      )}
+    </Section>
   );
 }

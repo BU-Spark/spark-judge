@@ -246,11 +246,9 @@ it("keeps score ranks and ties stable through keyboard-accessible sorting", () =
           { team: { _id: "n", name: "None" }, averageScore: 0, judgeCount: 0 },
         ],
       }}
-      viewMode="table"
-      setViewMode={vi.fn()}
     />,
   );
-  fireEvent.click(screen.getByRole("button", { name: "Team Name" }));
+  fireEvent.click(screen.getByRole("button", { name: "Team" }));
   expect(
     within(screen.getByText("Apple").closest("tr")!).getByText("#3"),
   ).toBeInTheDocument();
@@ -264,6 +262,6 @@ it("keeps score ranks and ties stable through keyboard-accessible sorting", () =
     within(screen.getByText("None").closest("tr")!).getByText("Unranked"),
   ).toBeInTheDocument();
   expect(
-    screen.getByRole("columnheader", { name: "Team Name" }),
+    screen.getByRole("columnheader", { name: "Team" }),
   ).toHaveAttribute("aria-sort", "ascending");
 });

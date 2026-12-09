@@ -40,12 +40,7 @@ const prizeFilters = [
 
 function renderDashboard() {
   render(
-    <ScoringDashboard
-      scores={scores}
-      prizeFilters={prizeFilters}
-      viewMode="table"
-      setViewMode={() => {}}
-    />,
+    <ScoringDashboard scores={scores} prizeFilters={prizeFilters} />,
   );
 }
 

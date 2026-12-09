@@ -1,0 +1,23 @@
+/* Disclosure explaining Code & Tell ranked-choice points. */
+.admin-scoring-explainer { font-size: 14px; color: var(--admin-muted); max-width: 60ch; }
+.admin-scoring-explainer summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  cursor: pointer;
+  list-style: none;
+  text-decoration: underline dashed;
+  text-underline-offset: 3px;
+}
+.admin-scoring-explainer summary::-webkit-details-marker { display: none; }
+.admin-scoring-explainer summary:hover,
+.admin-scoring-explainer[open] summary { color: var(--admin-ink); }
+.admin-scoring-explainer p {
+  margin-top: 4px;
+  padding: 12px 14px;
+  border-radius: var(--admin-radius-panel);
+  background: var(--admin-workspace);
+  color: var(--admin-ink);
+  line-height: 1.5;
+}

@@ -1,0 +1,39 @@
+.admin-overview-page { display: flex; flex-direction: column; gap: 24px; max-width: 1180px; }
+
+/* Code & Tell stage stepper */
+.admin-stage { display: flex; flex-direction: column; gap: 16px; }
+.admin-stage-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.admin-stage-steps button {
+  display: flex;
+  gap: 10px;
+  width: 100%;
+  height: 100%;
+  padding: 14px;
+  border: 1px solid var(--admin-line);
+  border-radius: var(--admin-radius-panel);
+  text-align: left;
+  background: var(--admin-paper);
+}
+.admin-stage-steps button:hover:not(:disabled) { background: var(--admin-hover); }
+.admin-stage-steps button:disabled { cursor: default; }
+.admin-stage-steps li[data-state="current"] button { border-color: var(--admin-teal); background: var(--admin-selected); }
+.admin-stage-steps li[data-state="done"] .admin-stage-index { background: var(--admin-teal); color: var(--admin-paper); border-color: var(--admin-teal); }
+.admin-stage-index {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  border: 1px solid var(--admin-line);
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.admin-stage-steps li[data-state="current"] .admin-stage-index { border-color: var(--admin-teal); color: var(--admin-teal); }
+.admin-stage-label { display: block; font-weight: 600; }
+.admin-stage-detail { display: block; margin-top: 2px; font-size: 13px; line-height: 1.4; color: var(--admin-muted); }
+@media (max-width: 760px) {
+  .admin-stage-steps { grid-template-columns: minmax(0, 1fr); }
+}

@@ -1,5 +1,8 @@
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
+import { ConfirmDialog } from "../../../components/ui/ConfirmDialog";
+import { Button, EmptyState, Field, Notice, inputClass } from "../ui";
+import "./WinnerEditor.css";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import {
   scorecardTotal,
@@ -86,6 +89,8 @@ export function PrizeWinnerWizardPanel({
     prizes[0]?.prize.scoreBasis === "none" ? "asc" : "desc",
   );
   const [saving, setSaving] = useState(false);
+  const [savingReview, setSavingReview] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [error, setError] = useState("");
   const entry = prizes.find((row) => row.prize._id === prizeId);
   const allCategories = detailedScores?.categories ?? [];
@@ -229,15 +234,14 @@ export function PrizeWinnerWizardPanel({
     setDirection(manual ? "asc" : "desc");
   };
   const close = () => {
-    if (
-      !saving &&
-      (!dirty || window.confirm("Discard unsaved winner selections?"))
-    )
-      onClose();
+    if (saving) return;
+    if (dirty) setConfirmDiscard(true);
+    else onClose();
   };
   const save = async (review: boolean) => {
     if (saving) return;
     setSaving(true);
+    setSavingReview(review);
     setError("");
     try {
       await onSubmit({
@@ -273,6 +277,11 @@ export function PrizeWinnerWizardPanel({
     }
   };
 
+  const selectedName = selected[prizeId]
+    ? (entry?.candidates.find((row) => row.teamId === selected[prizeId])
+        ?.teamName ?? "Unavailable entrant")
+    : null;
+
   return (
     <section className="admin-winner-editor" aria-busy={saving}>
       <header className="admin-results-heading">
@@ -282,19 +291,20 @@ export function PrizeWinnerWizardPanel({
             {assignedCount} of {prizes.length} selected.
           </p>
         </div>
-        <button className="fi-key" onClick={close} disabled={saving}>
+        <Button
+          variant="ghost"
+          icon="arrowLeft"
+          onClick={close}
+          disabled={saving}
+        >
           Back to results
-        </button>
+        </Button>
       </header>
-      {error && (
-        <p role="alert" className="admin-result-error">
-          {error}
-        </p>
-      )}
+      {error && <Notice tone="danger">{error}</Notice>}
       <fieldset className="admin-winner-layout" disabled={saving}>
-        <label className="admin-search admin-award-picker">
-          Prize
+        <Field label="Prize" className="admin-winner-award-select">
           <select
+            className={inputClass}
             value={prizeId}
             onChange={(event) => {
               choosePrize(event.target.value);
@@ -307,13 +317,13 @@ export function PrizeWinnerWizardPanel({
               </option>
             ))}
           </select>
-        </label>
+        </Field>
         <div className="admin-award-choices">
           <h3>Prizes</h3>
           {sponsors.length > 0 && (
-            <label className="admin-search">
-              Sponsor
+            <Field label="Sponsor" className="mb-3">
               <select
+                className={inputClass}
                 value={sponsor}
                 onChange={(event) => {
                   setSponsor(event.target.value);
@@ -332,12 +342,13 @@ export function PrizeWinnerWizardPanel({
                   <option key={name}>{name}</option>
                 ))}
               </select>
-            </label>
+            </Field>
           )}
           {prizes
             .filter((row) => !sponsor || row.prize.sponsorName === sponsor)
             .map(({ prize, candidates: entrants }) => (
               <button
+                type="button"
                 key={prize._id}
                 aria-pressed={prizeId === prize._id}
                 onClick={() => {
@@ -359,10 +370,10 @@ export function PrizeWinnerWizardPanel({
           <div className="admin-winner-candidates">
             <h3>{entry.prize.name}</h3>
             {entry.prize.description && (
-              <p className="fi-muted">{entry.prize.description}</p>
+              <p className="admin-subtle">{entry.prize.description}</p>
             )}
             {usesSkills ? (
-              <div className="space-y-1">
+              <div className="admin-subtle space-y-1">
                 <p>
                   <strong>Prize categories:</strong>{" "}
                   {(entry.prize.scoreCategoryNames ?? []).join(" · ")}
@@ -372,34 +383,39 @@ export function PrizeWinnerWizardPanel({
                 )}
               </div>
             ) : noScoreHint ? (
-              <p className="fi-muted">
-                No score hint is configured for this prize. Overall scores are
-                shown for context; use the prize criteria to choose a winner.
+              <p className="admin-subtle">
+                No score hint is configured for this prize. Overall scores are shown
+                for context; use the prize criteria to choose.
               </p>
             ) : (
-              <p className="fi-muted">
-                Overall scores use all rubric categories and their weights.
+              <p className="admin-subtle">
+                Overall scores use every rubric category and its weight.
               </p>
             )}
-            <p className="fi-muted">
-              {entry.candidates.length} eligible entrants ·{" "}
-              {selected[prizeId]
-                ? `Selected: ${entry.candidates.find((row) => row.teamId === selected[prizeId])?.teamName ?? "Unavailable entrant"}`
-                : "No winner selected"}
+            <p className="admin-winner-selection">
+              {entry.candidates.length} eligible entrant
+              {entry.candidates.length === 1 ? "" : "s"} ·{" "}
+              {selectedName ? (
+                <>
+                  Selected: <strong>{selectedName}</strong>
+                </>
+              ) : (
+                "No winner selected"
+              )}
             </p>
             <div className="admin-candidate-tools">
-              <label className="admin-search">
-                Find an entrant
+              <Field label="Find an entrant" className="min-w-[140px] flex-1">
                 <input
                   type="search"
+                  className={inputClass}
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
                   placeholder="Search team name"
                 />
-              </label>
-              <label className="admin-search">
-                Sort by
+              </Field>
+              <Field label="Sort by" className="min-w-[140px] flex-1">
                 <select
+                  className={inputClass}
                   value={sort}
                   onChange={(event) => {
                     setSort(event.target.value);
@@ -416,15 +432,15 @@ export function PrizeWinnerWizardPanel({
                     <option key={category}>{category}</option>
                   ))}
                 </select>
-              </label>
-              <button
-                className="fi-key"
+              </Field>
+              <Button
+                icon={direction === "asc" ? "chevronUp" : "chevronDown"}
                 onClick={() =>
                   setDirection(direction === "asc" ? "desc" : "asc")
                 }
               >
                 {direction === "asc" ? "Ascending" : "Descending"}
-              </button>
+              </Button>
             </div>
             <details className="admin-candidate-filters">
               <summary>
@@ -432,9 +448,9 @@ export function PrizeWinnerWizardPanel({
                 {activeFilters ? ` · ${activeFilters} active` : ""}
               </summary>
               <div className="admin-candidate-tools">
-                <label className="admin-search">
-                  Track
+                <Field label="Track" className="min-w-[140px] flex-1">
                   <select
+                    className={inputClass}
                     value={track}
                     onChange={(event) => setTrack(event.target.value)}
                   >
@@ -443,34 +459,45 @@ export function PrizeWinnerWizardPanel({
                       <option key={name}>{name}</option>
                     ))}
                   </select>
-                </label>
-                <label className="admin-search">
-                  Minimum {scoreLabel.toLowerCase()}
-                  {maximumLabel}
+                </Field>
+                <Field
+                  label={
+                    <>
+                      Minimum {scoreLabel.toLowerCase()}
+                      {maximumLabel}
+                    </>
+                  }
+                  className="min-w-[140px] flex-1"
+                >
                   <input
                     type="number"
+                    className={inputClass}
                     min="0"
                     max={maximumScore || undefined}
                     step="0.1"
                     value={minimumScore}
                     onChange={(event) => setMinimumScore(event.target.value)}
                   />
-                </label>
-                <label className="admin-search">
-                  Minimum judges
+                </Field>
+                <Field label="Minimum judges" className="min-w-[140px] flex-1">
                   <input
                     type="number"
+                    className={inputClass}
                     min="0"
                     step="1"
                     value={minimumJudges}
                     onChange={(event) => setMinimumJudges(event.target.value)}
                   />
-                </label>
+                </Field>
                 {categories.map((category) => (
-                  <label key={category} className="admin-search">
-                    Minimum {category}
+                  <Field
+                    key={category}
+                    label={`Minimum ${category}`}
+                    className="min-w-[140px] flex-1"
+                  >
                     <input
                       type="number"
+                      className={inputClass}
                       min="0"
                       max="5"
                       step="0.1"
@@ -482,11 +509,11 @@ export function PrizeWinnerWizardPanel({
                         }))
                       }
                     />
-                  </label>
+                  </Field>
                 ))}
-                <button className="fi-key" onClick={clearFilters}>
+                <Button variant="ghost" onClick={clearFilters}>
                   Clear filters
-                </button>
+                </Button>
               </div>
             </details>
             <div
@@ -495,7 +522,7 @@ export function PrizeWinnerWizardPanel({
               aria-label="Eligible entrant scores"
               tabIndex={0}
             >
-              <table>
+              <table className="admin-table">
                 <thead>
                   <tr>
                     <th>Winner</th>
@@ -571,27 +598,39 @@ export function PrizeWinnerWizardPanel({
                   ))}
                 </tbody>
               </table>
-              {candidates.length === 0 && (
-                <p className="p-4 fi-muted">
-                  {entry.candidates.length
-                    ? "No entrants match these filters."
-                    : "No teams are entered for this prize. Review prize entries before choosing a winner."}
-                </p>
-              )}
+              {candidates.length === 0 &&
+                (entry.candidates.length ? (
+                  <EmptyState
+                    title="No entrants match these filters"
+                    action={
+                      <Button size="sm" onClick={clearFilters}>
+                        Clear filters
+                      </Button>
+                    }
+                  />
+                ) : (
+                  <EmptyState title="No teams are entered for this prize">
+                    Review prize entries before choosing a winner.
+                  </EmptyState>
+                ))}
             </div>
             {selected[prizeId] && (
-              <button
-                className="fi-key mt-3"
-                onClick={() =>
-                  setSelected((current) => ({ ...current, [prizeId]: "" }))
-                }
-              >
-                Clear this winner
-              </button>
+              <div className="mt-3">
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  icon="close"
+                  onClick={() =>
+                    setSelected((current) => ({ ...current, [prizeId]: "" }))
+                  }
+                >
+                  Clear this winner
+                </Button>
+              </div>
             )}
-            <label className="admin-search mt-4">
-              Selection notes, optional
+            <Field label="Selection notes" optional className="mt-4">
               <textarea
+                className={inputClass}
                 rows={2}
                 value={notes[prizeId] ?? ""}
                 onChange={(event) =>
@@ -601,31 +640,52 @@ export function PrizeWinnerWizardPanel({
                   }))
                 }
               />
-            </label>
+            </Field>
           </div>
         ) : (
-          <p>No prizes are configured.</p>
+          <EmptyState title="No prizes are configured" />
         )}
       </fieldset>
-      <footer className="admin-results-actions">
-        <span className="fi-muted" role="status">
+      <footer className="admin-winner-footer">
+        <span
+          className="admin-winner-footer-status"
+          role="status"
+          data-dirty={dirty}
+        >
           {dirty ? "Unsaved changes" : "Selections saved"}
         </span>
-        <button
-          className="fi-key"
+        <Button
           disabled={saving || !prizes.length}
+          busy={saving && !savingReview}
+          busyLabel="Saving…"
           onClick={() => void save(false)}
         >
-          {saving ? "Saving…" : "Save progress"}
-        </button>
-        <button
-          className="fi-transport"
+          Save progress
+        </Button>
+        <Button
+          variant="primary"
           disabled={saving || !prizes.length}
+          busy={saving && savingReview}
+          busyLabel="Saving…"
           onClick={() => void save(true)}
         >
-          {saving ? "Saving…" : "Save and review"}
-        </button>
+          Save and review
+        </Button>
       </footer>
+      <ConfirmDialog
+        open={confirmDiscard}
+        title="Discard unsaved winner selections?"
+        confirmLabel="Discard changes"
+        cancelLabel="Keep editing"
+        tone="danger"
+        onCancel={() => setConfirmDiscard(false)}
+        onConfirm={() => {
+          setConfirmDiscard(false);
+          onClose();
+        }}
+      >
+        <p>Selections made since your last save will be lost.</p>
+      </ConfirmDialog>
     </section>
   );
 }

@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { api } from "../../../../../convex/_generated/api";
 import type { Id } from "../../../../../convex/_generated/dataModel";
 import { ConfirmDialog } from "../../../../components/ui/ConfirmDialog";
-import { DateTimePicker } from "../../../../components/ui/DateTimePicker";
+import { DateTimePicker } from "../../ui/DateTimePicker";
 import { InlineFailure } from "../../../../components/ui/TaskStatus";
 import { getAutoAdjustedEndDateTime } from "../../../../lib/dateTimeInput";
 import { getEventDisplayLabel, type EventMode } from "../../../../lib/eventModes";

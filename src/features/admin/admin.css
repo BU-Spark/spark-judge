@@ -289,5 +289,50 @@ select.admin-input { padding-right: 32px; }
 }
 @media (max-width: 600px) { .admin-shell { padding: 20px 16px 48px; } }
 
-/* The shared date picker renders `.input` buttons; match admin controls. */
-.admin-field .input { min-height: 44px; height: auto; display: flex; align-items: center; border-color: var(--admin-line); background: var(--admin-surface); font-size: 15px; }
+/* ---------- Date and time picker ---------- */
+.admin-datetime { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 112px; gap: 8px; }
+@media (max-width: 380px) { .admin-datetime { grid-template-columns: minmax(0, 1fr); } }
+.admin-datetime-trigger { display: flex; align-items: center; gap: 8px; text-align: left; cursor: pointer; }
+.admin-datetime-trigger > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.admin-datetime-trigger .admin-icon { flex-shrink: 0; color: var(--admin-muted); }
+.admin-datetime-trigger[data-empty] { color: var(--admin-muted); }
+.admin-datetime-trigger[aria-expanded="true"] { border-color: var(--admin-teal); }
+.admin-datetime-trigger:disabled { cursor: not-allowed; }
+.admin-datetime-time { font-variant-numeric: tabular-nums; }
+.admin-datetime-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  z-index: 40;
+  padding: 12px;
+  border: 1px solid var(--admin-line);
+  border-radius: var(--admin-radius-panel);
+  background: var(--admin-surface);
+  box-shadow: 0 8px 24px rgb(16 60 59 / 0.14);
+  scroll-margin: 16px;
+}
+.admin-datetime-panel[data-panel="date"] { left: 0; width: 304px; max-width: calc(100vw - 32px); }
+.admin-datetime-panel[data-panel="time"] { right: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 216px; }
+.admin-datetime-month { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.admin-datetime-month p { font-size: 15px; font-weight: 600; }
+.admin-datetime-nav { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: var(--admin-radius-control); color: var(--admin-muted); }
+.admin-datetime-nav:hover { background: var(--admin-hover); color: var(--admin-ink); }
+.admin-datetime-weekdays,
+.admin-datetime-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
+.admin-datetime-weekdays span { padding: 4px 0; text-align: center; font-size: 12px; font-weight: 500; color: var(--admin-muted); }
+.admin-datetime-days button {
+  height: 38px;
+  border-radius: var(--admin-radius-control);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  color: var(--admin-ink);
+}
+.admin-datetime-days button:hover { background: var(--admin-hover); }
+.admin-datetime-days button[data-outside] { color: var(--admin-muted); opacity: 0.6; }
+.admin-datetime-days button[aria-current="date"] { box-shadow: inset 0 0 0 1px var(--admin-teal); color: var(--admin-teal); font-weight: 600; }
+.admin-datetime-days button[aria-pressed="true"],
+.admin-datetime-column button[aria-pressed="true"] { background: var(--admin-ink); color: var(--admin-paper); box-shadow: none; opacity: 1; font-weight: 600; }
+.admin-datetime-column { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.admin-datetime-column > p { padding-left: 4px; font-size: 13px; font-weight: 500; color: var(--admin-muted); }
+.admin-datetime-column > div { position: relative; display: flex; flex-direction: column; gap: 2px; max-height: 240px; overflow-y: auto; scrollbar-width: thin; }
+.admin-datetime-column button { flex-shrink: 0; min-height: 36px; border-radius: var(--admin-radius-control); font-size: 14px; font-variant-numeric: tabular-nums; }
+.admin-datetime-column button:hover:not([aria-pressed="true"]) { background: var(--admin-hover); }

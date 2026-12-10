@@ -3,7 +3,7 @@ import { useMutation } from "convex/react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { api } from "../../../../convex/_generated/api";
-import { DateTimePicker } from "../../../components/ui/DateTimePicker";
+import { DateTimePicker } from "../ui/DateTimePicker";
 import { InlineFailure } from "../../../components/ui/TaskStatus";
 import { DEFAULT_DEMO_DAY_COURSES } from "../../../lib/constants";
 import { getAutoAdjustedEndDateTime } from "../../../lib/dateTimeInput";

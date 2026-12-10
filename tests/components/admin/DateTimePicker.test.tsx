@@ -2,7 +2,7 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
-import { DateTimePicker } from "@/components/ui/DateTimePicker";
+import { DateTimePicker } from "@/features/admin/ui/DateTimePicker";
 import { render, screen } from "../../../tests/setup/test-utils";
 
 function ControlledDateTimePicker({

@@ -51,6 +51,10 @@
   display: flex;
   flex-direction: column;
   min-height: 100svh;
+  /* Nothing may grow the page past the app: a popover near the bottom is cut
+     off instead of revealing the canvas below. Unlike hidden, clip keeps
+     sticky headers and save bars working. */
+  overflow: clip;
   background: var(--platform-paper);
   color: var(--platform-ink);
   font-family: var(--platform-font);

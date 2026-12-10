@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { formatDateTimeInput, pad2, parseDateTimeInput } from "../../../lib/dateTimeInput";
 import { Icon } from "./Icon";
@@ -14,6 +14,9 @@ type DateTimePickerProps = {
 
 const WEEKDAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const HOUR_OPTIONS = Array.from({ length: 24 }, (_, hour) => hour);
+/** Space between the button and the panel, and kept clear at the window edge. */
+const PANEL_GAP = 6;
+const PANEL_MARGIN = 16;
 
 function roundToStep(date: Date, stepMinutes: number) {
   const rounded = new Date(date);
@@ -48,7 +51,8 @@ function isSameDay(left: Date | null, right: Date | null) {
 }
 
 /**
- * A date button and a time button, each opening a panel directly below it.
+ * A date button and a time button, each opening a panel below it, or above
+ * it when there isn't room below.
  * Picking a day keeps the time; picking a time keeps the day.
  */
 export function DateTimePicker({
@@ -71,6 +75,7 @@ export function DateTimePicker({
     [stepMinutes],
   );
   const [open, setOpen] = useState<"date" | "time" | null>(null);
+  const [placement, setPlacement] = useState<"below" | "above">("below");
   const [visibleMonth, setVisibleMonth] = useState(() => getMonthStart(selectedDate ?? fallbackDate));
 
   useEffect(() => {
@@ -96,7 +101,25 @@ export function DateTimePicker({
     };
   }, [open]);
 
-  // The panel always opens below its button; scroll just enough to show all of it.
+  // Open below when the panel fits on screen there, otherwise above; when
+  // neither fits, use whichever side the page has room for without growing.
+  useLayoutEffect(() => {
+    if (!open) return;
+    const panel = popoverRef.current;
+    const trigger = rootRef.current;
+    if (!panel || !trigger) return;
+    const needed = panel.offsetHeight + PANEL_GAP + PANEL_MARGIN;
+    const rect = trigger.getBoundingClientRect();
+    const pageBottom = document.documentElement.scrollHeight - window.scrollY;
+    const fitsBelowOnScreen = window.innerHeight - rect.bottom >= needed;
+    const fitsAboveOnScreen = rect.top >= needed;
+    const fitsBelowOnPage = pageBottom - rect.bottom >= needed;
+    setPlacement(
+      fitsBelowOnScreen || (!fitsAboveOnScreen && fitsBelowOnPage) ? "below" : "above",
+    );
+  }, [open]);
+
+  // Scroll just enough to show the whole panel, and center the chosen time.
   useEffect(() => {
     if (!open) return;
     const popover = popoverRef.current;
@@ -112,7 +135,7 @@ export function DateTimePicker({
       }
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [open]);
+  }, [open, placement]);
 
   const calendarDays = useMemo(() => getCalendarDays(visibleMonth), [visibleMonth]);
   const today = useMemo(() => new Date(), []);
@@ -189,6 +212,7 @@ export function DateTimePicker({
           aria-label={`${label} calendar`}
           className="admin-datetime-panel"
           data-panel="date"
+          data-placement={placement}
         >
           <div className="admin-datetime-month">
             <button type="button" className="admin-datetime-nav" aria-label="Previous month" onClick={() => shiftMonth(-1)}>
@@ -236,6 +260,7 @@ export function DateTimePicker({
           aria-label={`${label} time picker`}
           className="admin-datetime-panel"
           data-panel="time"
+          data-placement={placement}
         >
           <div className="admin-datetime-column">
             <p id={`${id}-hour`}>Hour</p>

@@ -310,6 +310,7 @@ select.admin-input { padding-right: 32px; }
   box-shadow: 0 8px 24px rgb(16 60 59 / 0.14);
   scroll-margin: 16px;
 }
+.admin-datetime-panel[data-placement="above"] { top: auto; bottom: calc(100% + 6px); }
 .admin-datetime-panel[data-panel="date"] { left: 0; width: 304px; max-width: calc(100vw - 32px); }
 .admin-datetime-panel[data-panel="time"] { right: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 216px; }
 .admin-datetime-month { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }

@@ -91,9 +91,8 @@ describe("demoDayApi", () => {
         queueMicrotask(() => options.callback("turnstile-token"));
         return "widget-id";
       });
-      const execute = vi.fn();
       const remove = vi.fn();
-      (window as any).turnstile = { render, execute, remove };
+      (window as any).turnstile = { render, remove };
 
       global.fetch = vi
         .fn()
@@ -122,8 +121,104 @@ describe("demoDayApi", () => {
       const retryBody = JSON.parse((retryInit as RequestInit).body as string);
       expect(retryBody.turnstileToken).toBe("turnstile-token");
       expect(render).toHaveBeenCalled();
-      expect(execute).toHaveBeenCalledWith("widget-id");
       expect(remove).toHaveBeenCalledWith("widget-id");
+      expect(document.querySelector('[role="dialog"]')).toBeNull();
+    });
+
+    describe("when the human check needs the attendee", () => {
+      const captchaRequired = () =>
+        ({
+          json: async () => ({
+            success: false,
+            requiresCaptcha: true,
+            error: "Verification required",
+            remainingForTeam: 0,
+            remainingTotal: 0,
+          }),
+        }) as Response;
+      const identity = () =>
+        vi.mocked(demoDayIdentity.getIdentity).mockResolvedValue({
+          attendeeId: "test-attendee-id",
+          fingerprintKey: "test-fingerprint",
+        });
+      const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]');
+      beforeEach(() => {
+        document.body.innerHTML = "";
+      });
+
+      it("shows the challenge on screen and hides it once answered", async () => {
+        vi.stubEnv("VITE_TURNSTILE_SITE_KEY", "test-site-key");
+        identity();
+        let options: any;
+        const render = vi.fn((_container, given) => {
+          options = given;
+          return "widget-id";
+        });
+        (window as any).turnstile = { render, remove: vi.fn() };
+        global.fetch = vi
+          .fn()
+          .mockResolvedValueOnce(captchaRequired())
+          .mockResolvedValueOnce({
+            json: async () => ({ success: true, remainingForTeam: 2, remainingTotal: 14 }),
+          } as Response);
+
+        const sending = sendAppreciation("event-id", "team-id");
+        await waitFor(() => expect(render).toHaveBeenCalled());
+        expect(options.appearance).toBe("interaction-only");
+        expect(dialog()!.style.left).toBe("-10000px");
+
+        options["before-interactive-callback"]();
+        expect(dialog()!.style.left).toBe("");
+        expect(dialog()!.style.display).toBe("grid");
+        expect(dialog()!.textContent).toContain("Confirm you're human");
+
+        options.callback("turnstile-token");
+        await expect(sending).resolves.toMatchObject({ success: true });
+        expect(dialog()).toBeNull();
+      });
+
+      it("gives up instead of hanging when the check never finishes", async () => {
+        vi.stubEnv("VITE_TURNSTILE_SITE_KEY", "test-site-key");
+        identity();
+        const remove = vi.fn();
+        const render = vi.fn(() => "widget-id");
+        (window as any).turnstile = { render, remove };
+        global.fetch = vi.fn().mockResolvedValueOnce(captchaRequired());
+
+        vi.useFakeTimers();
+        try {
+          const sending = sendAppreciation("event-id", "team-id");
+          const outcome = expect(sending).rejects.toThrow("Verification timed out");
+          await vi.waitFor(() => expect(render).toHaveBeenCalled());
+          await vi.advanceTimersByTimeAsync(20_000);
+          await outcome;
+        } finally {
+          vi.useRealTimers();
+        }
+        expect(remove).toHaveBeenCalledWith("widget-id");
+        expect(dialog()).toBeNull();
+        expect(global.fetch).toHaveBeenCalledTimes(1);
+      });
+
+      it("lets the attendee cancel a visible challenge", async () => {
+        vi.stubEnv("VITE_TURNSTILE_SITE_KEY", "test-site-key");
+        identity();
+        let options: any;
+        const render = vi.fn((_container, given) => {
+          options = given;
+          return "widget-id";
+        });
+        (window as any).turnstile = { render, remove: vi.fn() };
+        global.fetch = vi.fn().mockResolvedValueOnce(captchaRequired());
+
+        const sending = sendAppreciation("event-id", "team-id");
+        const outcome = expect(sending).rejects.toThrow("Verification cancelled");
+        await waitFor(() => expect(render).toHaveBeenCalled());
+        options["before-interactive-callback"]();
+        dialog()!.querySelector("button")!.click();
+        await outcome;
+        expect(dialog()).toBeNull();
+      });
     });
 
     it("should handle error response", async () => {

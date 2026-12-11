@@ -5,6 +5,47 @@ import { internal } from "./_generated/api";
 import { Id } from "./_generated/dataModel";
 import { getAuthUserId } from "@convex-dev/auth/server";
 
+const WRITE_CONFLICT_ATTEMPTS = 6;
+const WRITE_CONFLICT_BASE_DELAY_MS = 40;
+
+/** True when Convex gave up on a mutation because other writes kept beating it. */
+export function isWriteConflict(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return (
+    message.includes("changed while this mutation was being run") ||
+    message.includes("OptimisticConcurrencyControlFailure")
+  );
+}
+
+/**
+ * Every heart for a project updates that project's row, so a crowd voting for
+ * one project at the same moment can use up Convex's own conflict retries and
+ * the heart is lost. A conflicted mutation wrote nothing, so it is safe to run
+ * again. Waits a random, growing delay between tries so the retries spread
+ * out instead of colliding again.
+ */
+export async function retryOnWriteConflict<T>(
+  run: () => Promise<T>,
+  {
+    attempts = WRITE_CONFLICT_ATTEMPTS,
+    sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
+    random = Math.random,
+  }: {
+    attempts?: number;
+    sleep?: (ms: number) => Promise<void>;
+    random?: () => number;
+  } = {},
+): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await run();
+    } catch (error) {
+      if (attempt >= attempts || !isWriteConflict(error)) throw error;
+      await sleep(random() * WRITE_CONFLICT_BASE_DELAY_MS * 2 ** attempt);
+    }
+  }
+}
+
 const http = httpRouter();
 export const DEMO_DAY_TURNSTILE_ACTION = "demo_day_appreciation";
 
@@ -34,6 +75,15 @@ function getClientIp(req: Request): string {
   return "unknown";
 }
 
+/**
+ * Netlify previews of this site (https://<name>--hackjudge.netlify.app), such
+ * as the dev site. Sign-in already trusts them in authRedirect; without this
+ * a preview can sign people in but cannot send hearts.
+ */
+export function isNetlifyPreviewOrigin(origin: string): boolean {
+  return /^https:\/\/[a-z0-9-]+--hackjudge\.netlify\.app$/.test(origin);
+}
+
 function getCorsHeaders(req: Request): Record<string, string> {
   const origin = req.headers.get("origin");
   const allowedOrigins = [
@@ -45,7 +95,10 @@ function getCorsHeaders(req: Request): Record<string, string> {
     (/^http:\/\/localhost:\d+$/.test(origin) ||
       /^http:\/\/127\.0\.0\.1:\d+$/.test(origin));
   const isAllowed =
-    !!origin && (allowedOrigins.includes(origin) || isLocalhost);
+    !!origin &&
+    (allowedOrigins.includes(origin) ||
+      isLocalhost ||
+      isNetlifyPreviewOrigin(origin));
 
   return {
     "Content-Type": "application/json",
@@ -418,9 +471,8 @@ http.route({
       }
 
       // Call the internal mutation with trusted metadata
-      const result = await ctx.runMutation(
-        internal.appreciations.createAppreciationInternal,
-        {
+      const result = await retryOnWriteConflict(() =>
+        ctx.runMutation(internal.appreciations.createAppreciationInternal, {
           eventId: eventId as Id<"events">,
           teamId: teamId as Id<"teams">,
           attendeeId,
@@ -432,7 +484,7 @@ http.route({
           reviewStatus: integrity.reviewStatus,
           riskScore: integrity.riskScore,
           riskReasons: integrity.riskReasons,
-        },
+        }),
       );
 
       return new Response(
@@ -445,6 +497,17 @@ http.route({
         },
       );
     } catch (error) {
+      // An ID that is not a real event or project ID fails argument
+      // validation. That is a bad link, not a server fault.
+      if (
+        error instanceof Error &&
+        error.message.includes("ArgumentValidationError")
+      ) {
+        return new Response(
+          JSON.stringify({ success: false, error: "Project not found" }),
+          { status: 400, headers: getCorsHeaders(req) },
+        );
+      }
       console.error("Error creating appreciation:", error);
       return new Response(
         JSON.stringify({

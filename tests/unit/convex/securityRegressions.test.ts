@@ -260,6 +260,7 @@ describe("Demo Day shared devices", () => {
     otherVoters: number,
     captchaEnabled = true,
     otherBrowserVoter: unknown = null,
+    verifiedAgoMs?: number,
   ) {
     const deviceRows = Array.from({ length: otherVoters }, (_, index) => ({
       voterUserId: `other-${index}`,
@@ -272,7 +273,13 @@ describe("Demo Day shared devices", () => {
         .fn()
         .mockReturnValueOnce(
           queryResult([
-            { _id: "pass", expiresAt: Date.now() + 60_000, ipAddress: "192.0.2.1", userAgent: "test" },
+            {
+              _id: "pass",
+              expiresAt: Date.now() + 60_000,
+              ipAddress: "192.0.2.1",
+              userAgent: "test",
+              ...(verifiedAgoMs === undefined ? {} : { verifiedAt: Date.now() - verifiedAgoMs }),
+            },
           ]),
         )
         .mockReturnValueOnce(queryResult([]))
@@ -294,6 +301,17 @@ describe("Demo Day shared devices", () => {
     const result = await evaluateWithDeviceVoters(2);
     expect(result).toMatchObject({ allowed: false, requiresCaptcha: true });
     expect(result.riskReasons).toContain("shared_device_accounts");
+  });
+
+  it("does not ask again on every heart once the shared device passed a check", async () => {
+    const result = await evaluateWithDeviceVoters(2, true, null, 60_000);
+    expect(result).toMatchObject({ allowed: true, requiresCaptcha: false });
+    expect(result.riskReasons).toContain("shared_device_accounts");
+  });
+
+  it("asks again once that check is more than a few minutes old", async () => {
+    const result = await evaluateWithDeviceVoters(2, true, null, 6 * 60_000);
+    expect(result).toMatchObject({ allowed: false, requiresCaptcha: true });
   });
 
   it("flags but still accepts votes from a device many accounts used", async () => {

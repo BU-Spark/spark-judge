@@ -70,15 +70,17 @@ type TurnstileApi = {
   render: (
     container: HTMLElement,
     options: {
-  sitekey: string;
-  size: "invisible";
-  action?: string;
+      sitekey: string;
+      appearance: "interaction-only";
+      action?: string;
       callback: (token: string) => void;
       "error-callback": () => void;
       "expired-callback": () => void;
+      "timeout-callback": () => void;
+      "before-interactive-callback": () => void;
+      "after-interactive-callback": () => void;
     },
   ) => string;
-  execute: (widgetId: string) => void;
   remove: (widgetId: string) => void;
 };
 
@@ -87,6 +89,11 @@ declare global {
     turnstile?: TurnstileApi;
   }
 }
+
+/** How long a check may run with nothing shown before the heart gives up. */
+const TURNSTILE_SILENT_TIMEOUT_MS = 20_000;
+/** How long an attendee has to answer a visible challenge. */
+const TURNSTILE_INTERACTIVE_TIMEOUT_MS = 120_000;
 
 let turnstileScriptPromise: Promise<void> | null = null;
 
@@ -140,39 +147,76 @@ async function executeTurnstile(): Promise<string> {
     throw new Error("Verification is unavailable");
   }
 
+  // The check normally passes with nothing shown, so the widget waits off
+  // screen. When Cloudflare wants a click it has to be visible: an unseen
+  // challenge can never be answered and the heart would sit on "Sending…"
+  // forever. The panel appears only then, and the attendee can cancel it.
+  const overlay = document.createElement("div");
+  overlay.setAttribute("role", "dialog");
+  overlay.setAttribute("aria-modal", "true");
+  overlay.setAttribute("aria-label", "Confirm you're human");
+  const panel = document.createElement("div");
+  const message = document.createElement("p");
+  message.textContent = "Confirm you're human to send your heart.";
   const container = document.createElement("div");
-  container.style.position = "fixed";
-  container.style.left = "-10000px";
-  container.style.top = "0";
-  document.body.appendChild(container);
+  const cancel = document.createElement("button");
+  cancel.type = "button";
+  cancel.textContent = "Cancel";
+  panel.append(message, container, cancel);
+  overlay.append(panel);
+  const hide = () => {
+    overlay.style.cssText = "position:fixed;left:-10000px;top:0;";
+  };
+  const show = () => {
+    overlay.style.cssText =
+      "position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;padding:16px;background:rgb(15 23 42 / 0.6);";
+    panel.style.cssText =
+      "display:grid;gap:16px;justify-items:center;max-width:360px;padding:24px;border-radius:12px;background:#fff;color:#0f172a;font:500 16px/1.4 system-ui,sans-serif;text-align:center;";
+    message.style.margin = "0";
+    cancel.style.cssText =
+      "min-height:44px;padding:8px 20px;border:1px solid #94a3b8;border-radius:6px;background:#fff;color:inherit;font:inherit;cursor:pointer;";
+    cancel.focus();
+  };
+  hide();
+  document.body.appendChild(overlay);
 
   return await new Promise((resolve, reject) => {
     let settled = false;
     let widgetId: string | null = null;
-    const cleanup = () => {
-      if (widgetId && window.turnstile) {
-        window.turnstile.remove(widgetId);
-      }
-      container.remove();
-    };
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const settle = (fn: () => void) => {
       if (settled) return;
       settled = true;
-      cleanup();
+      clearTimeout(timer);
+      if (widgetId && window.turnstile) {
+        window.turnstile.remove(widgetId);
+      }
+      overlay.remove();
       fn();
     };
+    const fail = (reason: string) => settle(() => reject(new Error(reason)));
+    const startTimer = (ms: number) => {
+      clearTimeout(timer);
+      timer = setTimeout(() => fail("Verification timed out. Please try again."), ms);
+    };
 
+    cancel.addEventListener("click", () => fail("Verification cancelled"));
+    startTimer(TURNSTILE_SILENT_TIMEOUT_MS);
     widgetId = turnstile.render(container, {
       sitekey: siteKey,
-      size: "invisible",
+      appearance: "interaction-only",
       action: "demo_day_appreciation",
       callback: (token) => settle(() => resolve(token)),
-      "error-callback": () =>
-        settle(() => reject(new Error("Verification failed"))),
-      "expired-callback": () =>
-        settle(() => reject(new Error("Verification expired"))),
+      "error-callback": () => fail("Verification failed"),
+      "expired-callback": () => fail("Verification expired"),
+      "timeout-callback": () => fail("Verification timed out. Please try again."),
+      "before-interactive-callback": () => {
+        // A person is answering now, so give them time.
+        startTimer(TURNSTILE_INTERACTIVE_TIMEOUT_MS);
+        show();
+      },
+      "after-interactive-callback": hide,
     });
-    turnstile.execute(widgetId);
   });
 }
 
@@ -324,7 +368,13 @@ export function useAppreciation() {
 
         return result;
       } catch (err) {
-        const errorMsg = err instanceof Error ? err.message : "Network error";
+        // fetch rejects with a TypeError ("Failed to fetch") when offline.
+        const errorMsg =
+          err instanceof TypeError
+            ? "Couldn't reach the server. Check your connection and try again."
+            : err instanceof Error
+              ? err.message
+              : "Network error";
         setError(errorMsg);
         onError?.(errorMsg);
         return {

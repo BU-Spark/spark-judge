@@ -45,6 +45,8 @@ const POST_EVENT_SCAN_WINDOW_MS = 2 * 60 * 60 * 1000;
 const VELOCITY_WINDOW_MS = 60 * 1000;
 const VELOCITY_RECHECK_COUNT = 12;
 const RECHECK_RISK_SCORE = 60;
+/** How long a passed check covers a risk score that would ask for another. */
+const RECHECK_GRACE_MS = 5 * 60 * 1000;
 const FLAG_RISK_SCORE = 70;
 const IP_PASS_BURST_COUNT = 15;
 const SHARED_DEVICE_WINDOW_MS = 10 * 60 * 1000;
@@ -536,13 +538,21 @@ export const evaluateAppreciationRequest = internalMutation({
 
     const captchaConfigured =
       event.captchaEnabled === true || event.venueLocationEnabled === true;
+    // A shared fingerprint or browser stays shared, so its risk score is the
+    // same on every heart. Without a grace period, one check would be asked
+    // for per heart (about two seconds each) on any common phone model. A
+    // check passed in the last few minutes covers that standing risk.
+    const recentlyVerified =
+      passValid &&
+      typeof existingPass?.verifiedAt === "number" &&
+      existingPass.verifiedAt >= now - RECHECK_GRACE_MS;
     const needsCaptcha =
       captchaConfigured &&
       (!passValid ||
         existingPass?.recheckRequired === true ||
         passMetadataChanged ||
         assessment.locationRequiresCaptcha ||
-        assessment.score >= RECHECK_RISK_SCORE);
+        (assessment.score >= RECHECK_RISK_SCORE && !recentlyVerified));
 
     if (needsCaptcha && !args.captchaVerified) {
       return {

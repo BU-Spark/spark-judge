@@ -93,7 +93,51 @@ export function groupHomepageEvents<T extends HomepageEvent>(
   return groups;
 }
 
+/** How soon a Demo Day must start to lead the page while another event is already live. */
+export const LEAD_SOON_MS = 2 * 60 * 60 * 1000;
+
+const overlaps = (a: HomepageEvent, b: HomepageEvent) =>
+  a.startDate < b.endDate && b.startDate < a.endDate;
+
+const inPostHold = (event: HomepageEvent, now: number) =>
+  now - event.endDate < POST_HOLD_MS;
+
+/** Most visitors to overlapping events are the Demo Day audience, so Demo Day
+ * leads and the events running beside it follow as companions.
+ */
+function leadOfOverlap<T extends HomepageEvent>(
+  base: T,
+  events: { active: T[]; upcoming: T[]; past: T[] },
+  now: number,
+): T {
+  if (getEventMode(base.mode) === "demo_day") return base;
+  const pool =
+    base.status === "active"
+      ? [
+          ...events.active,
+          ...events.upcoming.filter((e) => e.startDate - now <= LEAD_SOON_MS),
+        ]
+      : base.status === "upcoming"
+        ? events.upcoming
+        : events.past.filter((e) => inPostHold(e, now));
+  return (
+    pool
+      .filter((e) => getEventMode(e.mode) === "demo_day" && overlaps(e, base))
+      .sort(
+        (a, b) => a.startDate - b.startDate || a._id.localeCompare(b._id),
+      )[0] ?? base
+  );
+}
+
+const phaseOf = (event: HomepageEvent): Exclude<HomepagePhase, "idle"> =>
+  event.status === "active"
+    ? "live"
+    : event.status === "past"
+      ? "post"
+      : "pre";
+
 /** Live first, then a 48-hour recap, then the next event regardless of distance.
+ * When that event overlaps a Demo Day, the Demo Day takes its place.
  * A manual choice only applies to currently live events and expires with them.
  */
 export function selectFocalHomepage<T extends HomepageEvent>(
@@ -104,8 +148,9 @@ export function selectFocalHomepage<T extends HomepageEvent>(
   const live = [...events.active].sort(
     (a, b) => a.startDate - b.startDate || a._id.localeCompare(b._id),
   );
-  const event =
-    live.find((e) => e._id === selectedLiveId) ??
+  const selected = live.find((e) => e._id === selectedLiveId);
+  const base =
+    selected ??
     live[0] ??
     [...events.past]
       .filter(
@@ -114,25 +159,46 @@ export function selectFocalHomepage<T extends HomepageEvent>(
             (e.mode === "code_and_tell" &&
               e.codeAndTellPhase === "closed" &&
               now >= e.startDate)) &&
-          now - e.endDate < POST_HOLD_MS,
+          inPostHold(e, now),
       )
       .sort((a, b) => b.endDate - a.endDate)[0] ??
     [...events.upcoming]
       .filter((e) => e.startDate > now)
       .sort((a, b) => a.startDate - b.startDate)[0];
+  const event = base && !selected ? leadOfOverlap(base, events, now) : base;
   if (!event) return null;
-  const phase =
-    event.status === "active"
-      ? "live"
-      : event.status === "past"
-        ? "post"
-        : "pre";
+  const phase = phaseOf(event);
   return {
     event,
     phase,
     pageCode: pageCodeFor(getEventMode(event.mode), phase),
     phaseLabel: phaseLabel(phase),
   };
+}
+
+/** Events to show beside the focal one: anything else that is live, plus
+ * events whose time overlaps the focal event's. Live ones come first.
+ */
+export function selectCompanionEvents<T extends HomepageEvent>(
+  events: { active: T[]; upcoming: T[]; past: T[] },
+  focal: HomepageEvent | null | undefined,
+  now = Date.now(),
+): { event: T; phase: Exclude<HomepagePhase, "idle"> }[] {
+  if (!focal) return [];
+  const rank = { live: 0, pre: 1, post: 2 };
+  return [
+    ...events.active,
+    ...events.upcoming.filter((e) => overlaps(e, focal)),
+    ...events.past.filter((e) => overlaps(e, focal) && inPostHold(e, now)),
+  ]
+    .filter((e) => e._id !== focal._id)
+    .map((event) => ({ event, phase: phaseOf(event) }))
+    .sort(
+      (a, b) =>
+        rank[a.phase] - rank[b.phase] ||
+        a.event.startDate - b.event.startDate ||
+        a.event._id.localeCompare(b.event._id),
+    );
 }
 
 export function formatTeletextClock(ms: number): string {

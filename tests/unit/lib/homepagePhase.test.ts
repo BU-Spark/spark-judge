@@ -5,6 +5,7 @@ import {
   PRE_WINDOW_MS,
   formatTeletextClock,
   pageCodeFor,
+  selectCompanionEvents,
   selectFocalHomepage,
 } from "../../../src/lib/homepagePhase";
 
@@ -260,5 +261,89 @@ describe("automatic event-stage lifecycle", () => {
     expect(
       selectFocalHomepage({ active: [], upcoming: [], past: [] }, now),
     ).toBeNull();
+  });
+});
+
+describe("overlapping events", () => {
+  const HOUR = 60 * 60 * 1000;
+  const day = 1_800_000_000_000;
+  const award = {
+    _id: "award",
+    name: "XC475 Student Innovation",
+    status: "upcoming" as const,
+    mode: "hackathon",
+    startDate: day + 15.5 * HOUR,
+    endDate: day + 19 * HOUR,
+  };
+  const demoDay = {
+    _id: "demo-day",
+    name: "Demo Day",
+    status: "upcoming" as const,
+    mode: "demo_day",
+    startDate: day + 16 * HOUR,
+    endDate: day + 19 * HOUR,
+  };
+  const later = {
+    _id: "later",
+    name: "CivicHacks",
+    status: "upcoming" as const,
+    mode: "hackathon",
+    startDate: day + 30 * 24 * HOUR,
+    endDate: day + 32 * 24 * HOUR,
+  };
+  const at = (now: number) => {
+    const groups = groupHomepageEvents([award, demoDay, later], now);
+    const focal = selectFocalHomepage(groups, now);
+    return { focal, companions: selectCompanionEvents(groups, focal?.event, now) };
+  };
+
+  it.each([
+    ["before either starts", day + 10 * HOUR, "pre", "pre"],
+    ["while only the other event is live", day + 15.75 * HOUR, "pre", "live"],
+    ["while both are live", day + 17 * HOUR, "live", "live"],
+    ["after both end", day + 20 * HOUR, "post", "post"],
+  ])("leads with Demo Day %s", (_label, now, focalPhase, companionPhase) => {
+    const { focal, companions } = at(now);
+    expect(focal?.event._id).toBe("demo-day");
+    expect(focal?.phase).toBe(focalPhase);
+    expect(companions.map((c) => [c.event._id, c.phase])).toEqual([["award", companionPhase]]);
+  });
+
+  it("keeps a live event in front of a Demo Day that starts hours later", () => {
+    const now = day + 12 * HOUR;
+    const groups = groupHomepageEvents(
+      [{ ...award, startDate: day + 11 * HOUR }, demoDay],
+      now,
+    );
+    const focal = selectFocalHomepage(groups, now);
+    expect(focal?.event._id).toBe("award");
+    expect(selectCompanionEvents(groups, focal?.event, now).map((c) => c.event._id)).toEqual(["demo-day"]);
+  });
+
+  it("keeps a live event in front of a Demo Day that already ended", () => {
+    const now = day + 18 * HOUR;
+    const groups = groupHomepageEvents(
+      [award, { ...demoDay, endDate: day + 17.5 * HOUR }],
+      now,
+    );
+    const focal = selectFocalHomepage(groups, now);
+    expect(focal?.event._id).toBe("award");
+    expect(selectCompanionEvents(groups, focal?.event, now)).toEqual([
+      expect.objectContaining({ phase: "post", event: expect.objectContaining({ _id: "demo-day" }) }),
+    ]);
+  });
+
+  it("respects a manual choice of live event", () => {
+    const now = day + 17 * HOUR;
+    const groups = groupHomepageEvents([award, demoDay], now);
+    expect(selectFocalHomepage(groups, now, "award")?.event._id).toBe("award");
+  });
+
+  it("has no companions for an event that runs alone", () => {
+    const now = day + 25 * 24 * HOUR;
+    const groups = groupHomepageEvents([later], now);
+    const focal = selectFocalHomepage(groups, now);
+    expect(focal?.event._id).toBe("later");
+    expect(selectCompanionEvents(groups, focal?.event, now)).toEqual([]);
   });
 });

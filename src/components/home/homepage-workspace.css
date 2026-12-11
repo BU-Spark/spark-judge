@@ -125,78 +125,11 @@
   font-weight: 500;
   padding-top: 20px;
 }
-.hp-also-live {
-  margin: 20px clamp(20px, 5vw, 80px) 0;
+.hp-also-happening {
+  margin-bottom: 56px;
 }
-.hp-also-live ul {
-  display: grid;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.hp-also-live a {
-  display: flex;
-  align-items: center;
-  gap: 8px 24px;
-  min-height: 56px;
-  padding: 12px 20px;
-  border: 1px solid var(--hp-line);
-  border-radius: 12px;
-  background: var(--platform-paper);
-  color: inherit;
-  text-decoration: none;
-}
-.hp-also-live-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-.hp-also-live-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--platform-teal);
-}
-.hp-also-live-name {
-  display: flex;
-  flex: 1;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 12px;
-  min-width: 0;
-}
-.hp-also-live-name strong {
-  font-size: 17px;
-  font-weight: 600;
-}
-.hp-also-live-name span {
-  color: var(--hp-muted);
-  font-size: 14px;
-}
-.hp-also-live-open {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-  font-size: 14px;
-  font-weight: 500;
-}
-.hp-also-live a:hover strong {
-  text-decoration: underline;
-}
-@media (max-width: 760px) {
-  .hp-also-live a {
-    flex-wrap: wrap;
-  }
-  .hp-also-live-status {
-    width: 100%;
-  }
+.hp-also-happening .hp-directory-heading {
+  margin-bottom: 24px;
 }
 .hp-event-rows details {
   border-top: 1px solid var(--hp-line);
@@ -1405,6 +1338,26 @@
 }
 .hp-upcoming-card .hp-event-card-chip {
   white-space: nowrap;
+}
+/* Companion card: the whole card opens the event. */
+.hp-companion-card {
+  position: relative;
+}
+.hp-companion-card .hp-upcoming-card-meta a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.hp-companion-card:hover h3 {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.hp-companion-card-lead {
+  width: 100%;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 /* Narrow cards (phones, mid-width columns): the art becomes a corner tile beside the title,
    and the countdown and date row run full width underneath. */

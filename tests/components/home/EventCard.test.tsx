@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
-import { EventCard, EventCardEmpty, EventCardSkeleton, UpcomingEventCard } from "../../../src/components/home/EventCard";
+import { CompanionEventCard, EventCard, EventCardEmpty, EventCardSkeleton, UpcomingEventCard } from "../../../src/components/home/EventCard";
 import { getEventBrand } from "../../../src/lib/eventBrands";
 import {
   EVENT_ART,
@@ -174,6 +174,37 @@ describe("Upcoming event cards", () => {
     );
     expect(container.querySelector(".hp-upcoming-card")?.className).not.toMatch(/hp-brand-/);
     expect(screen.getByText("Date to be announced")).toBeInTheDocument();
+  });
+});
+
+describe("CompanionEventCard", () => {
+  const award = {
+    _id: "award1",
+    name: "XC475 Student Innovation - Demo Day Fall 2026",
+    mode: "hackathon",
+    startDate: now - HOUR,
+    endDate: now + 2 * HOUR + 30 * 60_000,
+  };
+
+  it("shows a live event's status, time left, and a link into it", () => {
+    const { container } = renderCard(<CompanionEventCard event={award} phase="live" now={now} action="Open event" />);
+    expect(screen.getByRole("heading", { level: 3, name: award.name })).toBeInTheDocument();
+    expect(screen.getByText("Live now")).toBeInTheDocument();
+    expect(screen.getByText("Ends in").parentElement).toHaveTextContent("Ends in2 hrs30 min");
+    expect(screen.getByRole("link", { name: "Open event" })).toHaveAttribute("href", "/event/award1");
+    expect(container.querySelector(".hp-companion-card")).toHaveClass("hp-event-card--live", "hp-brand-demoday");
+  });
+
+  it("says whether results are out once the event has ended", () => {
+    const { rerender } = renderCard(<CompanionEventCard event={award} phase="post" now={now + 5 * HOUR} />);
+    expect(screen.getByText("Wrapped up")).toBeInTheDocument();
+    rerender(
+      <MemoryRouter>
+        <CompanionEventCard event={award} phase="post" now={now + 5 * HOUR} resultsReleased action="View results" />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText("Results are in")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "View results" })).toBeInTheDocument();
   });
 });
 

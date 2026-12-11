@@ -397,6 +397,88 @@ export function UpcomingEventCard({
   );
 }
 
+/** A smaller card for an event that runs alongside the main one. The whole card opens the event. */
+export function CompanionEventCard({
+  event,
+  phase,
+  now,
+  artVariant,
+  action = "Open event",
+  resultsReleased = false,
+}: {
+  event: Pick<CardEvent, "_id" | "name" | "startDate" | "endDate" | "mode">;
+  phase: FocalHomepage["phase"];
+  now: number;
+  artVariant?: number;
+  /** Label for the link that opens the event. */
+  action?: string;
+  resultsReleased?: boolean;
+}) {
+  const start = isTime(event.startDate) ? event.startDate : null;
+  const end = isTime(event.endDate) && (start === null || event.endDate > start) ? event.endDate : null;
+  const status = statusCopy(phase, start, end, now);
+  const titleId = `hp-companion-${event._id}`;
+  const counting = phase !== "post" && status.target !== null && status.target > 0;
+
+  return (
+    <article
+      className={`hp-upcoming-card hp-companion-card hp-event-card--${phase}${eventBrandClass(event.name)}`}
+      aria-labelledby={titleId}
+    >
+      <div className="hp-upcoming-card-inner">
+        <EventCardArt seed={event._id} variant={artVariant} />
+        <div className="hp-upcoming-card-body">
+          <div className="hp-upcoming-card-head">
+            <p className="hp-event-card-eyebrow">
+              <span className="hp-event-card-chip">
+                <span className="hp-event-card-dot" aria-hidden="true" />
+                <span>{status.chip}</span>
+                <span className="hp-event-card-chip-format">{getEventDisplayLabel(event.mode)}</span>
+              </span>
+            </p>
+            <h3 id={titleId}>{event.name}</h3>
+          </div>
+          <div className="hp-upcoming-card-rest">
+            <p className="hp-upcoming-card-count">
+              {counting ? (
+                <>
+                  <span className="hp-companion-card-lead">{status.lead}</span>
+                  {countdownParts(status.target ?? 0).slice(0, 2).map((part) => (
+                    <span key={part.unit}>
+                      <strong>{part.value}</strong> {SHORT_UNITS[part.unit]}
+                    </span>
+                  ))}
+                </>
+              ) : (
+                <span>
+                  {phase === "post"
+                    ? resultsReleased
+                      ? "Results are in"
+                      : "Wrapped up"
+                    : status.fallback}
+                </span>
+              )}
+            </p>
+            <div className="hp-upcoming-card-meta">
+              {start !== null && (
+                <time dateTime={new Date(start).toISOString()}>
+                  {end !== null && sameDay(start, end)
+                    ? `${timeFormat.format(start)} – ${timeFormat.format(end)} ET`
+                    : dayFormat.format(start)}
+                </time>
+              )}
+              <Link to={`/event/${event._id}`} aria-describedby={titleId}>
+                {action}
+                <DirectionIcon />
+              </Link>
+            </div>
+          </div>
+        </div>
+      </div>
+    </article>
+  );
+}
+
 /** Placeholder with the card's shape so the page doesn't jump when data arrives. */
 export function EventCardSkeleton() {
   return (

@@ -447,10 +447,14 @@ export function EventView({
         <div className="fi-panel fi-ev-idle">
           <IdleSteps />
           <p className="fi-engraved fi-ev-idle-copy">
-            Not registered · {event.name}
+            Judged event · {event.name}
           </p>
           <p className="fi-ev-idle-body">
-            You are not registered as a judge for this event.
+            {event.status === "past"
+              ? "Judges scored this event. Results will appear here once they are published."
+              : loggedInUser
+                ? "Judges score this event. If you are a judge, enter your judge code to start. Results will appear here once they are published."
+                : "Judges score this event. If you are a judge, sign in and enter your judge code. Results will appear here once they are published."}
           </p>
           <div className="fi-ev-idle-actions">
             {!loggedInUser ? (

@@ -207,6 +207,16 @@ export function HackathonOverviewTab({
   const conflicts = judgeRows.filter(
     (judge) => judge.possibleConflictTeamIds.length > 0,
   );
+  // Judges who joined but have not scored every team they took on (or every
+  // team, without cohorts). A score they have not submitted is shut out by
+  // the lock until scoring is unlocked again.
+  const unfinishedJudges = judgeRows.filter((judge) => {
+    if (!judge.verified) return false;
+    const expected = progress?.cohortsEnabled
+      ? judge.claimedTeamIds.length
+      : visibleTeams.length;
+    return judge.scoredTeamIds.length < Math.max(expected, 1);
+  });
   const scoresLoading = detailedScores === undefined;
   const showLive = status !== "upcoming" || scores.length > 0;
 
@@ -525,8 +535,20 @@ export function HackathonOverviewTab({
           Judges won't be able to submit or change scores. You can unlock later
           if needed.
         </p>
-        {(unscoredTeams.length > 0 || conflicts.length > 0) && (
+        {(unscoredTeams.length > 0 || conflicts.length > 0 || unfinishedJudges.length > 0) && (
           <ul>
+            {unfinishedJudges.length > 0 && (
+              <li>
+                {unfinishedJudges.length}{" "}
+                {unfinishedJudges.length === 1 ? "judge hasn't" : "judges haven't"} finished scoring:{" "}
+                {unfinishedJudges
+                  .slice(0, 5)
+                  .map((judge) => judge.name)
+                  .join(", ")}
+                {unfinishedJudges.length > 5 ? ` and ${unfinishedJudges.length - 5} more` : ""}. Scores they
+                haven't submitted won't count.
+              </li>
+            )}
             {unscoredTeams.length > 0 && (
               <li>
                 {unscoredTeams.length}{" "}

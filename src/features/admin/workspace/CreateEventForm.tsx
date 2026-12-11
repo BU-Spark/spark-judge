@@ -69,8 +69,10 @@ export function CreateEventForm() {
 
     const now = Date.now();
     const status = now < startMs ? "upcoming" : now > endMs ? "past" : "active";
+    // Only hackathons score against a rubric. On a Demo Day, categories are
+    // extra awards, so judging criteria there would show up as five awards.
     const categories =
-      mode === "code_and_tell"
+      mode !== "hackathon"
         ? []
         : DEFAULT_CATEGORIES.map((categoryName) => ({
             name: categoryName,

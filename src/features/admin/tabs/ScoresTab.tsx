@@ -161,9 +161,19 @@ export function ScoresTab({
                       </tr>
                     </thead>
                     <tbody>
-                      {appreciationSummary.teams.map((team: any, index: number) => (
+                      {appreciationSummary.teams.map((team: any, _index: number, all: any[]) => {
+                        // Equal clean counts share a rank, so a tie for a
+                        // winning place is visible before winners are chosen.
+                        const rank = all.findIndex((other) => other.cleanScore === team.cleanScore) + 1;
+                        const tied = all.some(
+                          (other) => other.teamId !== team.teamId && other.cleanScore === team.cleanScore,
+                        );
+                        return (
                         <tr key={team.teamId}>
-                          <td className="admin-scores-rank">#{index + 1}</td>
+                          <td className="admin-scores-rank">
+                            #{rank}
+                            {tied && <span className="admin-subtle"> tied</span>}
+                          </td>
                           <td className="admin-scores-name">{team.teamName}</td>
                           <td className="admin-subtle">{team.courseCode || "—"}</td>
                           <td className="admin-num">{team.cleanScore}</td>
@@ -176,7 +186,8 @@ export function ScoresTab({
                             )}
                           </td>
                         </tr>
-                      ))}
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>

@@ -269,7 +269,7 @@ export function SettingsSection({
             />
             <Checkbox
               label="Check that attendees are at the venue"
-              hint="Hearts from outside the radius, or without location, need verification and are flagged for review."
+              hint="Hearts from outside the radius, or from a browser that doesn't share its location, are not accepted."
               checked={voting.venueLocationEnabled}
               onChange={(venueLocationEnabled) => setVoting({ venueLocationEnabled })}
             />
@@ -296,7 +296,7 @@ export function SettingsSection({
                 <Field label="Radius in meters">
                   <NumberInput
                     min={1}
-                    step={25}
+                    step={1}
                     value={voting.venueRadiusMeters}
                     onChange={(value) => setVoting({ venueRadiusMeters: Math.max(1, Math.round(value)) })}
                   />

@@ -322,7 +322,14 @@ export function ResultsTab({
           <h3 ref={reviewHeading} tabIndex={-1}>
             Review results for {eventName}
           </h3>
-          <p>Publishing shows these saved winners on the event page.</p>
+          <p>
+            Publishing shows these saved winners on the event page
+            {isHackathon
+              ? ", along with every team's rank and average score."
+              : input.mode === "demo_day"
+                ? ", along with every project's heart count."
+                : "."}
+          </p>
           {readiness.optionalUnassigned.length > 0 && (
             <p>
               Optional categories without awards:{" "}

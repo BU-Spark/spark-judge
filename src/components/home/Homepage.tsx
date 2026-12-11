@@ -24,6 +24,7 @@ import "./homepage-workspace.css";
 
 const UPCOMING_CARDS = 4;
 
+const timeFormat = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" });
 const formatDate = (date: number) =>
   new Intl.DateTimeFormat("en-US", {
     month: "short",
@@ -55,6 +56,10 @@ export function Homepage({ voteTest = false }: { voteTest?: boolean }) {
     focal ? { eventId: focal.event._id as Id<"events"> } : "skip",
   );
   const upcoming = groups.upcoming.filter((e) => e._id !== focal?.event._id);
+  // The card holds one event. Any other event running at the same time gets
+  // a link above it, so an attendee who lands here during overlapping events
+  // can reach theirs without scrolling.
+  const alsoLive = groups.active.filter((e) => e._id !== focal?.event._id);
   // Newspaper order: the left column reads top to bottom, then the right column continues.
   const pastSplit = Math.ceil(groups.past.length / 2);
   const pastColumns = [groups.past.slice(0, pastSplit), groups.past.slice(pastSplit)];
@@ -84,6 +89,31 @@ export function Homepage({ voteTest = false }: { voteTest?: boolean }) {
         </header>
       ) : <PlatformHeader homepage />}
       <main>
+        {alsoLive.length > 0 && (
+          <nav className="hp-also-live" aria-label="Other events happening now">
+            <ul>
+              {alsoLive.map((live) => (
+                <li key={live._id}>
+                  <Link to={`/event/${live._id}`}>
+                    <span className="hp-also-live-status">
+                      <span className="hp-also-live-dot" aria-hidden="true" />
+                      Also live now
+                    </span>
+                    <span className="hp-also-live-name">
+                      <strong>{live.name}</strong>
+                      <span>
+                        {getEventDisplayLabel(live.mode)} · until {timeFormat.format(live.endDate)}
+                      </span>
+                    </span>
+                    <span className="hp-also-live-open">
+                      Open event <DirectionIcon />
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        )}
         <section
           id="current-event"
           className={`hp-live-event${focal?.event.mode === "code_and_tell" ? " hp-live-event--code-and-tell" : " hp-live-event--card"}`}

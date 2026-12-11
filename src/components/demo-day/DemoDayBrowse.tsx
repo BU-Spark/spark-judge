@@ -35,11 +35,15 @@ type DemoDayBrowseProps = {
     startDate: number;
     endDate: number;
     status: string;
+    resultsReleased?: boolean;
     venueLocationEnabled?: boolean;
     teams: DemoTeam[];
   };
   onBack: () => void;
 };
+export type PublishedResults = FunctionReturnType<
+  typeof api.appreciations.getPublishedResults
+>;
 export type AppreciationData = FunctionReturnType<
   typeof api.appreciations.getTeamAppreciations
 >;
@@ -62,11 +66,16 @@ function formatEventWhen(startDate: number, endDate: number) {
   return `${day} · ${time.format(startDate)} – ${time.format(endDate)} ET`;
 }
 
-function votingLabel(status: string) {
+function votingLabel(status: string, published: boolean) {
   if (status === "active") return "Voting open";
-  if (status === "past") return "Voting closed";
+  if (status === "past") return published ? "Results" : "Voting closed";
   return "Voting opens at the event";
 }
+
+const hearts = (count: number) => `${count.toLocaleString("en-US")} heart${count === 1 ? "" : "s"}`;
+
+/** Ranked rows shown before "Show all"; enough for the podium and runners-up. */
+const RANKING_PREVIEW = 10;
 
 export function DemoDayBrowse(props: DemoDayBrowseProps) {
   const { attendeeId, isLoading } = useAttendeeIdentity();
@@ -74,6 +83,13 @@ export function DemoDayBrowse(props: DemoDayBrowseProps) {
     eventId: props.eventId,
   });
   const appreciation = useAppreciation();
+  // Totals are only public once the event is over and results are published.
+  const results = useQuery(
+    api.appreciations.getPublishedResults,
+    props.event.status === "past" && props.event.resultsReleased
+      ? { eventId: props.eventId }
+      : "skip",
+  );
   return (
     <ParticipationFrame mode="demo_day">
       {isLoading ? (
@@ -85,6 +101,7 @@ export function DemoDayBrowse(props: DemoDayBrowseProps) {
           attendeeId={attendeeId}
           appreciationData={appreciationData}
           appreciation={appreciation}
+          results={results}
         />
       )}
     </ParticipationFrame>
@@ -98,11 +115,14 @@ export function DemoDayBrowseView({
   attendeeId,
   appreciationData,
   appreciation,
+  results = null,
   preview = false,
 }: DemoDayBrowseProps & {
   attendeeId: string | null;
   appreciationData: AppreciationData | undefined;
   appreciation: AppreciationController;
+  /** Published totals and winners; null or undefined until results are out. */
+  results?: PublishedResults | null;
   preview?: boolean;
 }) {
   const [searchQuery, setSearchQuery] = useState("");
@@ -114,6 +134,7 @@ export function DemoDayBrowseView({
   >({});
   const [pendingTeam, setPendingTeam] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
+  const [showAllRanks, setShowAllRanks] = useState(false);
   useEffect(() => {
     setConfirmedBudget(null);
     setConfirmedCounts({});
@@ -126,6 +147,7 @@ export function DemoDayBrowseView({
   );
   const signedOut = appreciation.isAuthenticated === false;
   const live = event.status === "active";
+  const ended = event.status === "past";
   const visibleTeams = useMemo(
     () => event.teams.filter((team) => !team.hidden),
     [event.teams],
@@ -214,6 +236,20 @@ export function DemoDayBrowseView({
   };
 
   const used = maxPerAttendee - remainingBudget;
+  const teamsById = new Map(visibleTeams.map((team) => [String(team._id), team]));
+  const resultByTeam = new Map(
+    results?.teams.map((row) => [String(row.teamId), row]) ?? [],
+  );
+  const ranking = (results?.teams ?? []).filter((row) => teamsById.has(String(row.teamId)));
+  const shownRanking = showAllRanks ? ranking : ranking.slice(0, RANKING_PREVIEW);
+  const projectLink = (teamId: string, name: string) => (
+    <TeamTitle
+      name={name}
+      wrap={(project) =>
+        preview ? project : <Link to={`/event/${eventId}/team/${teamId}`}>{project}</Link>
+      }
+    />
+  );
 
   return (
     <div className="dd-workspace">
@@ -231,7 +267,7 @@ export function DemoDayBrowseView({
               className={`dd-status-dot${live ? " dd-status-dot--live" : ""}`}
               aria-hidden="true"
             />
-            {votingLabel(event.status)}
+            {votingLabel(event.status, !!results)}
           </p>
           <h1>{event.name}</h1>
           <p className="dd-masthead-description">
@@ -242,7 +278,19 @@ export function DemoDayBrowseView({
         </div>
 
         <section className="dd-allowance" aria-label="Your hearts">
-          {signedOut ? (
+          {ended ? (
+            <>
+              <HeartIcon />
+              <h2>{results ? "Results are in" : "Voting has closed"}</h2>
+              <p>
+                {!signedOut && used > 0
+                  ? `You sent ${hearts(used)} to ${tappedProjects} project${tappedProjects === 1 ? "" : "s"}.`
+                  : results
+                    ? "See how every project did below."
+                    : "You can still explore every project."}
+              </p>
+            </>
+          ) : signedOut ? (
             <>
               <HeartIcon />
               <h2>Send hearts</h2>
@@ -284,12 +332,68 @@ export function DemoDayBrowseView({
         </section>
       </header>
 
-      {!live && (
+      {!live && !results && (
         <p className="dd-closed-notice">
-          {event.status === "past"
+          {ended
             ? "Voting has closed. You can still explore every project."
             : "Voting opens when the event starts. Browse the projects now and come back during the showcase."}
         </p>
+      )}
+
+      {results && (
+        <section className="dd-published" aria-labelledby="dd-published-title">
+          <div className="dd-results-heading">
+            <h2 id="dd-published-title">Results</h2>
+            <span>
+              {hearts(results.totalHearts)} across {ranking.length} project
+              {ranking.length === 1 ? "" : "s"}
+            </span>
+          </div>
+          {results.winners.length > 0 && (
+            <ul className="dd-winners">
+              {results.winners.map((winner) => (
+                <li key={`${winner.award}-${winner.teamId}`}>
+                  <span className="dd-winner-award">{winner.award}</span>
+                  <span className="dd-winner-name">
+                    {projectLink(String(winner.teamId), winner.teamName)}
+                  </span>
+                  <span className="dd-winner-hearts">
+                    <HeartIcon />
+                    {hearts(resultByTeam.get(String(winner.teamId))?.hearts ?? 0)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <h3 className="dd-ranking-title">All projects by hearts</h3>
+          <ol className="dd-ranking">
+            {shownRanking.map((row) => {
+              const team = teamsById.get(String(row.teamId))!;
+              return (
+                <li key={row.teamId}>
+                  <span className="dd-ranking-rank">
+                    {row.rank}
+                    {row.tied && <span className="dd-ranking-tied">Tied</span>}
+                  </span>
+                  <span className="dd-ranking-name">
+                    {projectLink(String(row.teamId), team.name)}
+                    {team.courseCode && <span className="dd-ranking-course">{team.courseCode}</span>}
+                  </span>
+                  <span className="dd-ranking-hearts">{hearts(row.hearts)}</span>
+                </li>
+              );
+            })}
+          </ol>
+          {ranking.length > RANKING_PREVIEW && (
+            <button
+              className="dd-ranking-toggle"
+              aria-expanded={showAllRanks}
+              onClick={() => setShowAllRanks(!showAllRanks)}
+            >
+              {showAllRanks ? "Show top 10" : `Show all ${ranking.length} projects`}
+            </button>
+          )}
+        </section>
       )}
 
       <div className="dd-toolbar">
@@ -392,6 +496,16 @@ export function DemoDayBrowseView({
                     </Link>
                   )}
                   <div className="dd-card-spacer" />
+                  {ended ? (
+                    <p className="dd-card-closed">
+                      {resultByTeam.has(team._id) && (
+                        <span>
+                          <HeartIcon /> {hearts(resultByTeam.get(team._id)!.hearts)}
+                        </span>
+                      )}
+                      {count > 0 && <span>You sent {count}</span>}
+                    </p>
+                  ) : (
                   <div className="dd-card-actions">
                     <div className="dd-card-sent">
                       <span>
@@ -417,7 +531,7 @@ export function DemoDayBrowseView({
                         : signedOut
                           ? "Sign in to vote"
                           : !live
-                            ? "Voting closed"
+                            ? "Not open yet"
                             : count >= maxPerTeam
                               ? "Limit reached"
                               : remainingBudget <= 0
@@ -425,6 +539,7 @@ export function DemoDayBrowseView({
                                 : "Heart +1"}
                     </button>
                   </div>
+                  )}
                 </div>
               </li>
             );

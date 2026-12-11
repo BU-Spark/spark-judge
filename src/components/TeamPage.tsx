@@ -97,6 +97,7 @@ function DemoDayProject({
           attendeeId={attendeeId}
           appreciationData={appreciationData}
           isEventLive={event.status === "active"}
+          isEventUpcoming={event.status === "upcoming"}
           requestLocation={event.venueLocationEnabled === true}
         />
       }
@@ -249,6 +250,7 @@ function AppreciationSection({
   attendeeId,
   appreciationData,
   isEventLive,
+  isEventUpcoming = false,
   requestLocation,
 }: {
   eventId: Id<"events">;
@@ -257,6 +259,7 @@ function AppreciationSection({
   attendeeId: string | null;
   appreciationData: AppreciationData;
   isEventLive: boolean;
+  isEventUpcoming?: boolean;
   requestLocation: boolean;
 }) {
   const { appreciate, isLoading, isAuthenticated } = useAppreciation();
@@ -310,7 +313,9 @@ function AppreciationSection({
   };
 
   const label = !isEventLive
-    ? "Voting closed"
+    ? isEventUpcoming
+      ? "Not open yet"
+      : "Voting closed"
     : signedOut
       ? "Sign in to vote"
       : attendeeCount >= maxPerTeam

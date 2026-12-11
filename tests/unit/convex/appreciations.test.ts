@@ -1,6 +1,12 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { filterAppreciationsForVoter } from "../../../convex/appreciations";
-import { getAppreciationVoterKey } from "../../../convex/appreciations";
+import {
+  getAppreciationVoterKey,
+  getPublishedResults,
+  getTeamAppreciations,
+  getTeamHeartCount,
+  rankByHearts,
+} from "../../../convex/appreciations";
 
 // Note: These tests focus on the business logic of the appreciation functions
 // In a real scenario, you'd use Convex test utilities or integration tests
@@ -175,5 +181,151 @@ describe("shared browser allowance", () => {
     expect(assessSharedBrowser(spread, "v2", "t99", limits).kind).toBe("over_limit");
     const withRejected = [...rows("v1", "t1", 5), ...rows("v2", "t1", 20, "rejected")];
     expect(assessSharedBrowser(withRejected, "v2", "t1", limits).kind).toBe("shared");
+  });
+});
+
+describe("rankByHearts", () => {
+  it("orders by hearts and gives equal totals the same rank", () => {
+    const ranked = rankByHearts([
+      { id: "a", hearts: 4 },
+      { id: "b", hearts: 9 },
+      { id: "c", hearts: 4 },
+      { id: "d", hearts: 1 },
+    ]);
+
+    expect(ranked.map((row) => [row.id, row.rank, row.tied])).toEqual([
+      ["b", 1, false],
+      ["a", 2, true],
+      ["c", 2, true],
+      ["d", 4, false],
+    ]);
+  });
+});
+
+/** A fake database that records which tables and indexes a handler reads. */
+function makeDb(data: {
+  event: Record<string, unknown>;
+  teams: Array<Record<string, unknown>>;
+  hearts: Array<Record<string, unknown>>;
+}) {
+  const reads: string[] = [];
+  const db = {
+    get: vi.fn(async (id: string) =>
+      id === data.event._id ? data.event : data.teams.find((team) => team._id === id) ?? null,
+    ),
+    query: vi.fn((table: string) => ({
+      withIndex: (index: string, build: (q: any) => unknown) => {
+        const filters: Record<string, unknown> = {};
+        const q: any = { eq: (field: string, value: unknown) => ((filters[field] = value), q) };
+        build(q);
+        reads.push(`${table}.${index}`);
+        const rows = (table === "teams" ? data.teams : table === "appreciations" ? data.hearts : []).filter(
+          (row) => Object.entries(filters).every(([field, value]) => row[field] === value),
+        );
+        return { collect: async () => rows };
+      },
+    })),
+  };
+  return { db, reads };
+}
+
+const HOUR = 60 * 60 * 1000;
+const demoEvent = (overrides: Record<string, unknown> = {}) => ({
+  _id: "event1",
+  mode: "demo_day",
+  startDate: Date.now() - 5 * HOUR,
+  endDate: Date.now() - 2 * HOUR,
+  resultsReleased: true,
+  overallWinner: "t1",
+  ...overrides,
+});
+const run = (fn: unknown, db: unknown, args: Record<string, unknown>) =>
+  (fn as any)._handler({ db, auth: { getUserIdentity: async () => null } }, args);
+
+describe("getTeamHeartCount", () => {
+  it("uses the stored total without reading hearts", async () => {
+    const { db, reads } = makeDb({ event: demoEvent(), teams: [], hearts: [] });
+
+    await expect(getTeamHeartCount({ db } as any, { _id: "t1", cleanScore: 42 } as any)).resolves.toBe(42);
+    expect(reads).toEqual([]);
+  });
+
+  it("counts a project's own hearts when no total was stored, leaving out rejected ones", async () => {
+    const { db, reads } = makeDb({
+      event: demoEvent(),
+      teams: [],
+      hearts: [
+        { teamId: "t1" },
+        { teamId: "t1", reviewStatus: "flagged" },
+        { teamId: "t1", reviewStatus: "rejected" },
+        { teamId: "t2" },
+      ],
+    });
+
+    await expect(getTeamHeartCount({ db } as any, { _id: "t1" } as any)).resolves.toBe(2);
+    expect(reads).toEqual(["appreciations.by_team"]);
+  });
+});
+
+describe("getTeamAppreciations", () => {
+  it("never reads every heart in the event", async () => {
+    const { db, reads } = makeDb({
+      event: demoEvent({ endDate: Date.now() + HOUR, resultsReleased: false }),
+      teams: [
+        { _id: "t1", eventId: "event1", cleanScore: 12, rawScore: 12 },
+        { _id: "t2", eventId: "event1", cleanScore: 3, rawScore: 4 },
+        { _id: "t3", eventId: "event1", cleanScore: 9, hidden: true },
+      ],
+      hearts: [],
+    });
+
+    const result = await run(getTeamAppreciations, db, { eventId: "event1" });
+
+    expect(reads).not.toContain("appreciations.by_event");
+    expect(result.teams).toEqual([
+      { teamId: "t1", totalCount: 12, attendeeCount: 0 },
+      { teamId: "t2", totalCount: 3, attendeeCount: 0 },
+    ]);
+  });
+});
+
+describe("getPublishedResults", () => {
+  const teams = [
+    { _id: "t1", eventId: "event1", name: "Alpha", cleanScore: 20 },
+    { _id: "t2", eventId: "event1", name: "Beta", cleanScore: 20 },
+    { _id: "t3", eventId: "event1", name: "Gamma", cleanScore: 5 },
+    { _id: "t4", eventId: "event1", name: "Hidden", cleanScore: 99, hidden: true },
+  ];
+
+  it("returns winners and ranked totals for a finished, published event", async () => {
+    const { db } = makeDb({ event: demoEvent(), teams, hearts: [] });
+
+    const result = await run(getPublishedResults, db, { eventId: "event1" });
+
+    expect(result.totalHearts).toBe(45);
+    expect(result.winners).toEqual([{ award: "Audience choice", teamId: "t1", teamName: "Alpha" }]);
+    expect(result.teams).toEqual([
+      { teamId: "t1", hearts: 20, rank: 1, tied: true },
+      { teamId: "t2", hearts: 20, rank: 1, tied: true },
+      { teamId: "t3", hearts: 5, rank: 3, tied: false },
+    ]);
+  });
+
+  it("keeps totals private until results are published", async () => {
+    const { db } = makeDb({ event: demoEvent({ resultsReleased: false }), teams, hearts: [] });
+
+    await expect(run(getPublishedResults, db, { eventId: "event1" })).resolves.toBeNull();
+  });
+
+  it("keeps totals private while the event is still running", async () => {
+    const { db } = makeDb({ event: demoEvent({ endDate: Date.now() + HOUR }), teams, hearts: [] });
+
+    await expect(run(getPublishedResults, db, { eventId: "event1" })).resolves.toBeNull();
+  });
+
+  it("does not expose a hidden event to the public", async () => {
+    const { db } = makeDb({ event: demoEvent({ hidden: true }), teams, hearts: [] });
+
+    await expect(run(getPublishedResults, db, { eventId: "event1" })).resolves.toBeNull();
   });
 });

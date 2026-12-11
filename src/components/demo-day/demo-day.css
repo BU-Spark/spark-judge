@@ -464,6 +464,139 @@
   display: none;
 }
 
+/* Published results */
+.dd-published {
+  margin-top: 2rem;
+}
+.dd-published .dd-results-heading {
+  margin-top: 0;
+}
+.dd-winners {
+  display: grid;
+  gap: 0.75rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.dd-winners li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.25rem 1rem;
+  align-items: end;
+  padding: 1.25rem 1.5rem;
+  border-radius: 12px;
+  background: var(--dd-navy);
+  color: var(--dd-on-navy);
+}
+.dd-winner-award {
+  grid-column: 1 / -1;
+  color: var(--dd-butter);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.dd-winner-name {
+  min-width: 0;
+  font-size: 1.375rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.dd-winner-name .team-title-client {
+  color: var(--dd-on-navy-muted);
+}
+.dd-winner-name a {
+  color: inherit;
+}
+.dd-winner-hearts {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.dd-winner-hearts svg,
+.dd-card-closed svg {
+  width: 16px;
+  height: 16px;
+}
+.dd-ranking-title {
+  margin: 1.75rem 0 0.25rem;
+  font-size: 1rem;
+  font-weight: 600;
+}
+.dd-ranking {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dd-ranking li {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr) auto;
+  gap: 1rem;
+  align-items: baseline;
+  padding: 0.85rem 0;
+  border-bottom: 1px solid var(--p-line);
+}
+.dd-ranking-rank {
+  display: grid;
+  font-size: 1.125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.dd-ranking-tied {
+  color: var(--p-muted);
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.dd-ranking-name {
+  min-width: 0;
+  font-weight: 500;
+}
+.dd-ranking-course {
+  display: block;
+  margin-top: 0.15rem;
+  color: var(--p-muted);
+  font-size: 0.8rem;
+  font-weight: 400;
+}
+.dd-ranking-hearts {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.dd-ranking-toggle {
+  min-height: 44px;
+  margin-top: 0.75rem;
+  padding: 0.6rem 1rem;
+  border: 1px solid var(--p-line);
+  border-radius: 6px;
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+.dd-card-closed {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin: 0;
+  padding-top: 1rem;
+  border-top: 1px solid var(--p-line);
+  color: var(--p-muted);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+.dd-card-closed:empty {
+  display: none;
+}
+.dd-card-closed span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
 @media (max-width: 1100px) {
   .dd-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -525,5 +658,15 @@
     margin-left: auto;
     color: var(--dd-on-navy-muted);
     font-size: 0.8rem;
+  }
+}
+@media (max-width: 600px) {
+  .dd-winners li {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 1rem 1.1rem;
+  }
+  .dd-ranking li {
+    grid-template-columns: 3rem minmax(0, 1fr) auto;
+    gap: 0.75rem;
   }
 }

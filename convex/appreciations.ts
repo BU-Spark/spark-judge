@@ -1,7 +1,7 @@
 import { v } from "convex/values";
-import { query, internalMutation } from "./_generated/server";
+import { query, internalMutation, type QueryCtx } from "./_generated/server";
 import { getAuthUserId } from "@convex-dev/auth/server";
-import { Id } from "./_generated/dataModel";
+import { Doc, Id } from "./_generated/dataModel";
 import {
   canAccessEvent,
   computeEventStatus,
@@ -9,6 +9,7 @@ import {
   requireAdmin,
 } from "./helpers";
 import { isDemoDayMode } from "./eventModes";
+import { getPublishedWinners } from "./resultPublication";
 
 // Constants for rate limiting
 const {
@@ -89,6 +90,39 @@ export function assessSharedBrowser(
 }
 
 /**
+ * A project's counted hearts. Every vote keeps the total on the project row,
+ * so this normally reads nothing else. Projects from before totals were stored
+ * (and projects nobody has voted for yet) have no total, and are counted from
+ * their own hearts instead.
+ */
+export async function getTeamHeartCount(
+  ctx: QueryCtx,
+  team: Doc<"teams">,
+): Promise<number> {
+  if (team.cleanScore !== undefined) return team.cleanScore;
+  const rows = await ctx.db
+    .query("appreciations")
+    .withIndex("by_team", (q) => q.eq("teamId", team._id))
+    .collect();
+  return rows.filter((row) => (row.reviewStatus ?? "accepted") !== "rejected")
+    .length;
+}
+
+/** Ranks from highest to lowest; equal totals share a rank (1, 2, 2, 4). */
+export function rankByHearts<T extends { hearts: number }>(
+  rows: T[],
+): Array<T & { rank: number; tied: boolean }> {
+  const sorted = [...rows].sort((a, b) => b.hearts - a.hearts);
+  return sorted.map((row, index) => {
+    const rank = sorted.findIndex((other) => other.hearts === row.hearts) + 1;
+    const tied = sorted.some(
+      (other, otherIndex) => otherIndex !== index && other.hearts === row.hearts,
+    );
+    return { ...row, rank, tied };
+  });
+}
+
+/**
  * Get appreciation counts for all teams in a Demo Day event.
  * Returns total counts per team plus the attendee's own counts if attendeeId provided.
  */
@@ -129,21 +163,14 @@ export const getTeamAppreciations = query({
       .withIndex("by_event", (q) => q.eq("eventId", args.eventId))
       .collect();
 
-    // Get all appreciations for this event
-    const allAppreciations = await ctx.db
-      .query("appreciations")
-      .withIndex("by_event", (q) => q.eq("eventId", args.eventId))
-      .collect();
-    const countableAppreciations = allAppreciations.filter(
-      (appreciation) =>
-        (appreciation.reviewStatus ?? "accepted") !== "rejected",
-    );
-
+    // Every attendee's browse page subscribes to this query, so it must not
+    // read every heart in the event: past roughly 27,000 hearts that exceeds
+    // what one query may read and the page stops loading for everyone.
     const voterUserId = await getAuthUserId(ctx);
 
     // Quota counts are keyed by the authenticated server identity. The
     // client attendeeId is intentionally ignored for authorization/counts.
-    let attendeeAppreciations: typeof allAppreciations = [];
+    let attendeeAppreciations: Doc<"appreciations">[] = [];
     if (voterUserId) {
       attendeeAppreciations = await ctx.db
         .query("appreciations")
@@ -151,14 +178,6 @@ export const getTeamAppreciations = query({
           q.eq("eventId", args.eventId).eq("voterUserId", voterUserId),
         )
         .collect();
-    }
-
-    const totalByTeam = new Map<Id<"teams">, number>();
-    for (const appreciation of countableAppreciations) {
-      totalByTeam.set(
-        appreciation.teamId,
-        (totalByTeam.get(appreciation.teamId) ?? 0) + 1,
-      );
     }
 
     const attendeeByTeam = new Map<Id<"teams">, number>();
@@ -169,16 +188,15 @@ export const getTeamAppreciations = query({
       );
     }
 
-    // Build team counts in O(teams + appreciations) time.
-    const teamCounts = teams.filter((team) => !team.hidden).map((team) => {
-      const totalCount = totalByTeam.get(team._id) ?? 0;
-      const attendeeCount = attendeeByTeam.get(team._id) ?? 0;
-      return {
-        teamId: team._id,
-        totalCount,
-        attendeeCount,
-      };
-    });
+    const teamCounts = await Promise.all(
+      teams
+        .filter((team) => !team.hidden)
+        .map(async (team) => ({
+          teamId: team._id,
+          totalCount: await getTeamHeartCount(ctx, team),
+          attendeeCount: attendeeByTeam.get(team._id) ?? 0,
+        })),
+    );
 
     const attendeeTotalCount = attendeeAppreciations.length;
     const attendeeRemainingBudget = Math.max(
@@ -277,6 +295,68 @@ export const getSingleTeamAppreciation = query({
       attendeeRemainingBudget,
       maxPerAttendee,
       maxPerTeam,
+    };
+  },
+});
+
+/**
+ * Published Demo Day results for the public event page: the winners and every
+ * visible project ranked by counted hearts. Returns null until the event has
+ * ended and the organizer has published, so totals stay private during voting.
+ */
+export const getPublishedResults = query({
+  args: { eventId: v.id("events") },
+  returns: v.union(
+    v.null(),
+    v.object({
+      totalHearts: v.number(),
+      winners: v.array(
+        v.object({
+          award: v.string(),
+          teamId: v.id("teams"),
+          teamName: v.string(),
+        }),
+      ),
+      teams: v.array(
+        v.object({
+          teamId: v.id("teams"),
+          hearts: v.number(),
+          rank: v.number(),
+          tied: v.boolean(),
+        }),
+      ),
+    }),
+  ),
+  handler: async (ctx, args) => {
+    const event = await ctx.db.get(args.eventId);
+    if (!event || !(await canAccessEvent(ctx, event))) return null;
+    if (!isDemoDayMode(event.mode)) return null;
+    if (!event.resultsReleased || computeEventStatus(event) !== "past") {
+      return null;
+    }
+
+    const teams = await ctx.db
+      .query("teams")
+      .withIndex("by_event", (q) => q.eq("eventId", args.eventId))
+      .collect();
+    const counted = await Promise.all(
+      teams
+        .filter((team) => !team.hidden)
+        .map(async (team) => ({
+          teamId: team._id,
+          hearts: await getTeamHeartCount(ctx, team),
+        })),
+    );
+    const winners = await getPublishedWinners(ctx, event, teams);
+
+    return {
+      totalHearts: counted.reduce((sum, team) => sum + team.hearts, 0),
+      winners: winners.map(({ award, teamId, teamName }) => ({
+        award,
+        teamId,
+        teamName,
+      })),
+      teams: rankByHearts(counted),
     };
   },
 });

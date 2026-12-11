@@ -8,9 +8,17 @@ const mockUseAttendeeIdentity = vi.hoisted(() => vi.fn());
 const mockUseAppreciation = vi.hoisted(() => vi.fn());
 const mockUseQuery = vi.hoisted(() => vi.fn());
 const mockUseMutation = vi.hoisted(() => vi.fn(() => vi.fn()));
+const mockPublishedResults = vi.hoisted(() => vi.fn());
 
 vi.mock("convex/react", () => ({
-  useQuery: () => mockUseQuery(),
+  // The page asks for hearts first, then for published results, which it
+  // skips until the event has ended and results are out.
+  useQuery: (_query: unknown, args: unknown) =>
+    args === "skip"
+      ? undefined
+      : args && Object.keys(args as object).length === 1 && mockPublishedResults.getMockImplementation()
+        ? mockPublishedResults()
+        : mockUseQuery(),
   useMutation: () => mockUseMutation(),
 }));
 
@@ -601,5 +609,82 @@ describe("DemoDayBrowse - Team Card interactions", () => {
     );
     expect(screen.getByText("2 / 10 sent")).toBeInTheDocument();
     expect(screen.getAllByText("13").length).toBeGreaterThan(0);
+  });
+  describe("after the event", () => {
+    const ended = {
+      ...mockEvent,
+      status: "past",
+      teams: [
+        { _id: "team1" as Id<"teams">, name: "Team Alpha", description: "AI", courseCode: "DS519", hidden: false },
+        { _id: "team2" as Id<"teams">, name: "Team Beta", description: "Web", courseCode: "DS549", hidden: false },
+      ],
+    };
+
+    it("says voting has closed and offers no vote buttons before results are published", () => {
+      render(
+        <MemoryRouter>
+          <DemoDayBrowse eventId={mockEventId} event={ended} onBack={vi.fn()} />
+        </MemoryRouter>,
+      );
+
+      expect(screen.getByRole("heading", { name: "Voting has closed" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /Send a heart/ })).toBeNull();
+      expect(screen.queryByText(/Sign in with Google to vote/)).toBeNull();
+      expect(screen.queryByRole("heading", { name: "Results" })).toBeNull();
+    });
+
+    it("shows the winner and every project's hearts once results are published", () => {
+      mockPublishedResults.mockReturnValue({
+        totalHearts: 8,
+        winners: [{ award: "Audience choice", teamId: "team2", teamName: "Team Beta" }],
+        teams: [
+          { teamId: "team2", hearts: 5, rank: 1, tied: false },
+          { teamId: "team1", hearts: 3, rank: 2, tied: false },
+        ],
+      });
+      render(
+        <MemoryRouter>
+          <DemoDayBrowse
+            eventId={mockEventId}
+            event={{ ...ended, resultsReleased: true }}
+            onBack={vi.fn()}
+          />
+        </MemoryRouter>,
+      );
+
+      expect(screen.getByRole("heading", { name: "Results are in" })).toBeInTheDocument();
+      const results = screen.getByRole("region", { name: "Results" });
+      expect(results).toHaveTextContent("8 hearts across 2 projects");
+      expect(results).toHaveTextContent("Audience choice");
+      const rows = results.querySelectorAll(".dd-ranking li");
+      expect(rows).toHaveLength(2);
+      expect(rows[0]).toHaveTextContent("1Team Beta");
+      expect(rows[0]).toHaveTextContent("5 hearts");
+      expect(rows[1]).toHaveTextContent("2Team Alpha");
+      mockPublishedResults.mockReset();
+    });
+
+    it("marks projects that share a rank", () => {
+      mockPublishedResults.mockReturnValue({
+        totalHearts: 6,
+        winners: [],
+        teams: [
+          { teamId: "team1", hearts: 3, rank: 1, tied: true },
+          { teamId: "team2", hearts: 3, rank: 1, tied: true },
+        ],
+      });
+      render(
+        <MemoryRouter>
+          <DemoDayBrowse
+            eventId={mockEventId}
+            event={{ ...ended, resultsReleased: true }}
+            onBack={vi.fn()}
+          />
+        </MemoryRouter>,
+      );
+
+      expect(screen.getAllByText("Tied")).toHaveLength(2);
+      mockPublishedResults.mockReset();
+    });
   });
 });

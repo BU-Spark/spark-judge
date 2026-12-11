@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { getFinishedEventDates } from '../../../convex/helpers';
 
 describe('events business logic', () => {
   describe('event status filtering', () => {
@@ -158,24 +159,32 @@ describe('events business logic', () => {
       expect(updates.endDate - updates.startDate).toBeGreaterThanOrEqual(duration);
     });
 
-    it('should adjust dates to make event past (ended yesterday)', () => {
-      const now = Date.now();
-      const day = 24 * 60 * 60 * 1000;
-      const event = {
-        startDate: now + day,     // Currently in the future
-        endDate: now + 3 * day,   // Currently in the future
-      };
-      const duration = event.endDate - event.startDate; // 2 days
+    it('ends a live event now and keeps the day it ran on', () => {
+      const now = Date.UTC(2026, 11, 11, 23, 30); // Dec 11 2026, 6:30 PM ET
+      const hour = 60 * 60 * 1000;
+      const event = { startDate: now - 2.5 * hour, endDate: now + 0.5 * hour };
 
-      // Apply the "past" transformation
-      const updates = {
-        startDate: now - day - duration,
-        endDate: now - day,
-      };
+      const updates = getFinishedEventDates(event, now);
+
+      expect(updates.startDate).toBe(event.startDate);
+      expect(updates.endDate).toBeLessThan(now);
+      expect(now - updates.endDate).toBeLessThan(1000);
+    });
+
+    it('leaves an event that already ended untouched', () => {
+      const now = Date.UTC(2026, 11, 12, 15, 0);
+      const event = { startDate: now - 30 * 60 * 60 * 1000, endDate: now - 20 * 60 * 60 * 1000 };
+
+      expect(getFinishedEventDates(event, now)).toEqual(event);
+    });
+
+    it('keeps the date range valid when the event had not started', () => {
+      const now = Date.UTC(2026, 11, 11, 20, 0);
+      const hour = 60 * 60 * 1000;
+      const updates = getFinishedEventDates({ startDate: now + hour, endDate: now + 4 * hour }, now);
 
       expect(updates.endDate).toBeLessThan(now);
       expect(updates.startDate).toBeLessThan(updates.endDate);
-      expect(updates.endDate - updates.startDate).toBe(duration);
     });
 
     it('should preserve event duration when adjusting to upcoming', () => {

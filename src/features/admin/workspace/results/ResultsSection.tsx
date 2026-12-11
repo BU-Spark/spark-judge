@@ -49,7 +49,6 @@ export function ResultsSection({
   const deliberation = useQuery(api.prizes.getPrizeDeliberationData, isHackathon ? { eventId } : "skip");
   const prizeWinners = useQuery(api.prizes.listPrizeWinners, isHackathon ? { eventId } : "skip");
 
-  const updateEventStatus = useMutation(api.events.updateEventStatus);
   const setWinners = useMutation(api.scores.setWinners);
   const setCodeAndTellWinner = useMutation(api.codeAndTell.setWinner);
   const setPrizeWinners = useMutation(api.prizes.setPrizeWinners);
@@ -277,7 +276,7 @@ export function ResultsSection({
           onPrizes={() => go("settings", { focus: "settings-prizes" })}
           onTeams={() => go("projects")}
           onFinish={async () => {
-            await updateEventStatus({ eventId, status: "past" });
+            actions.requestFinish();
           }}
           onLock={actions.lockScoring}
           locking={actions.locking}

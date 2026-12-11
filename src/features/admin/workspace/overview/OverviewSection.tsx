@@ -148,7 +148,7 @@ function DemoDayOverview({ event, actions, go }: { event: WorkspaceEvent; action
         </Button>
       )
     ) : phase === "live" ? (
-      <Button busy={actions.finishing} busyLabel="Finishing…" onClick={() => void actions.finishEvent().catch(() => {})}>
+      <Button busy={actions.finishing} busyLabel="Finishing…" onClick={actions.requestFinish}>
         Finish event
       </Button>
     ) : phase === "winners" ? (

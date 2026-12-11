@@ -8,6 +8,7 @@ import {
   isAdmin,
   requireAdmin,
   computeEventStatus,
+  getFinishedEventDates,
   getJudgeCodeFailureState,
   isJudgeCodeLocked,
   isJudgeVerifiedForEvent,
@@ -500,15 +501,13 @@ export const updateEventStatus = mutation({
         };
         break;
       case "past":
-        // Set event to have ended yesterday, preserve duration
-        updates = {
-          startDate: now - day - duration,
-          endDate: now - day,
-        };
+        updates = getFinishedEventDates(event, now);
         break;
     }
 
-    await ctx.db.patch(args.eventId, updates);
+    // Store the status too, so open pages change at once instead of waiting
+    // for the next scheduled status sync.
+    await ctx.db.patch(args.eventId, { ...updates, status: args.status });
     return null;
   },
 });

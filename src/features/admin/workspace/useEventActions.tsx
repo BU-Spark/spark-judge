@@ -37,6 +37,7 @@ export function useEventActions(eventId: Id<"events">) {
   const [lockFailure, setLockFailure] = useState<RecoverableFailure | null>(null);
   const [confirmUnlock, setConfirmUnlock] = useState(false);
   const [finishing, setFinishing] = useState(false);
+  const [confirmFinish, setConfirmFinish] = useState(false);
   const [generatingQr, setGeneratingQr] = useState(false);
 
   const setLock = async (locked: boolean): Promise<OperationResult> => {
@@ -63,10 +64,10 @@ export function useEventActions(eventId: Id<"events">) {
     setFinishing(true);
     try {
       await updateEventStatus({ eventId, status: "past" });
+      setConfirmFinish(false);
       toast.success("Event finished");
     } catch (error) {
       toast.error(errorMessage(error, "Couldn't finish the event. Try again."));
-      throw error;
     } finally {
       setFinishing(false);
     }
@@ -128,6 +129,22 @@ export function useEventActions(eventId: Id<"events">) {
     </ConfirmDialog>
   );
 
+  const finishDialog = (
+    <ConfirmDialog
+      open={confirmFinish}
+      title="Finish this event now?"
+      confirmLabel="Finish event"
+      busy={finishing}
+      onCancel={() => setConfirmFinish(false)}
+      onConfirm={() => void finishEvent()}
+    >
+      <p>
+        Voting and scoring close for everyone right away, and the event's end time changes to now. To reopen it, set a
+        later end time in Settings.
+      </p>
+    </ConfirmDialog>
+  );
+
   return {
     lockScoring: () => setLock(true),
     requestUnlock: () => {
@@ -139,7 +156,9 @@ export function useEventActions(eventId: Id<"events">) {
     lockFailure: confirmUnlock ? null : lockFailure,
     dismissLockFailure: () => setLockFailure(null),
     unlockDialog,
-    finishEvent,
+    /** Asks before finishing; the event only ends once the organizer confirms. */
+    requestFinish: () => setConfirmFinish(true),
+    finishDialog,
     finishing,
     downloadQrCodes,
     generatingQr,

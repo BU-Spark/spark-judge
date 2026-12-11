@@ -281,6 +281,23 @@ export function shapeEventForViewer(
  * - If startDate <= now <= endDate → "active"
  * - If now > endDate → "past"
  */
+/**
+ * Dates for an event an organizer ends by hand. The event ends now and keeps
+ * the day it ran on, so its listing and results still show the real date. An
+ * event that already ended is left alone, and one that had not started yet
+ * gets a start just before its end so the range stays valid.
+ */
+export function getFinishedEventDates(
+  event: { startDate: number; endDate: number },
+  now: number,
+): { startDate: number; endDate: number } {
+  if (event.endDate < now) {
+    return { startDate: event.startDate, endDate: event.endDate };
+  }
+  const endDate = now - 1;
+  return { startDate: Math.min(event.startDate, endDate - 1), endDate };
+}
+
 export function computeEventStatus(event: {
   startDate: number;
   endDate: number;

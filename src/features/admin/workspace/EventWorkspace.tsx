@@ -158,6 +158,7 @@ export function EventWorkspace({ eventId }: { eventId: Id<"events"> }) {
       </div>
 
       {actions.unlockDialog}
+      {actions.finishDialog}
       <ConfirmDialog
         open={pending !== null}
         title="Leave without saving?"

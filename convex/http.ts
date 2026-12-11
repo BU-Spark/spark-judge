@@ -5,7 +5,7 @@ import { internal } from "./_generated/api";
 import { Id } from "./_generated/dataModel";
 import { getAuthUserId } from "@convex-dev/auth/server";
 
-const WRITE_CONFLICT_ATTEMPTS = 6;
+const WRITE_CONFLICT_ATTEMPTS = 10;
 const WRITE_CONFLICT_BASE_DELAY_MS = 40;
 
 /** True when Convex gave up on a mutation because other writes kept beating it. */

@@ -121,6 +121,7 @@ export function JudgedResults({ eventId, event, onBack }: JudgedResultsProps) {
   const ranking = (results?.teams ?? []).filter((row) =>
     teamsById.has(String(row.teamId)),
   );
+  const rankByTeam = new Map(ranking.map((row) => [String(row.teamId), row.rank]));
   const shownRanking = showAllRanks
     ? ranking
     : ranking.slice(0, RANKING_PREVIEW);
@@ -293,6 +294,15 @@ export function JudgedResults({ eventId, event, onBack }: JudgedResultsProps) {
                     >
                       Full project <DirectionIcon />
                     </Link>
+                    <div className="dd-card-spacer" />
+                    <p className="dd-card-closed">
+                      <span>
+                        <AwardIcon />
+                        {rankByTeam.has(String(team._id))
+                          ? place(rankByTeam.get(String(team._id))!)
+                          : "Not ranked"}
+                      </span>
+                    </p>
                   </div>
                 </li>
               );

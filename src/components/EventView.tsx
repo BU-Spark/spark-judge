@@ -10,7 +10,7 @@ import { ProjectDescription } from "./ui/ProjectDescription";
 import { ErrorState } from "./ui/ErrorState";
 import { CodeAndTellVoteView } from "./code-and-tell/CodeAndTellVoteView";
 import { DemoDayBrowse } from "./demo-day";
-import { JudgedResults, JudgedWinners } from "./judged/JudgedResults";
+import { JudgedResults } from "./judged/JudgedResults";
 import { JudgeCodeModal } from "./JudgeCodeModal";
 import { getEventDisplayLabel, getEventMode } from "../lib/eventModes";
 import { formatDate, formatDateTime } from "../lib/utils";
@@ -387,6 +387,12 @@ export function EventView({
     );
   }
 
+  // Once results are published everyone sees the same results page, judges
+  // included: scoring is over, and it matches Demo Day.
+  if (event.status === "past" && event.resultsReleased) {
+    return <JudgedResults eventId={eventId} event={event} onBack={onBack} />;
+  }
+
   if (
     judgeStatus === undefined ||
     myScores === undefined ||
@@ -405,11 +411,6 @@ export function EventView({
     ["--c" as string]: theme.lit,
     ["--c-deep" as string]: theme.deep,
   } as CSSProperties;
-
-  // Published results are public; only judges get the scoring workspace.
-  if (!judgeStatus && event.status === "past" && event.resultsReleased) {
-    return <JudgedResults eventId={eventId} event={event} onBack={onBack} />;
-  }
 
   if (!judgeStatus) {
     return (
@@ -601,13 +602,6 @@ export function EventView({
           myScores={myScores}
           activeTeamId={initialTeamId}
         />
-      )}
-
-      {event.status === "past" && event.resultsReleased && (
-        <section className="jr-embedded" aria-labelledby="jr-embedded-title">
-          <h2 id="jr-embedded-title">Results</h2>
-          <JudgedWinners eventId={eventId} />
-        </section>
       )}
 
       {showWizard && judgeStatus && !scoringLocked && (

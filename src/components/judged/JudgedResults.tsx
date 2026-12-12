@@ -14,7 +14,6 @@ import {
 import { DemoDayMastheadArt } from "../demo-day/DemoDayBrowse";
 import { formatEventWhen } from "../../lib/eventWhen";
 import "../demo-day/demo-day.css";
-import "./judged-results.css";
 
 type JudgedTeam = {
   _id: Id<"teams">;
@@ -46,7 +45,7 @@ const teamPath = (eventId: string, teamId: string) =>
 const place = (rank: number) => `${ordinal(rank)} place`;
 
 /** Winners of a published judged event: award and placement, never scores. */
-export function JudgedWinners({ eventId }: { eventId: Id<"events"> }) {
+function JudgedWinners({ eventId }: { eventId: Id<"events"> }) {
   const results = useQuery(api.events.getJudgedResults, { eventId });
   if (!results || results.winners.length === 0) return null;
   const rankByTeam = new Map(
@@ -68,7 +67,10 @@ export function JudgedWinners({ eventId }: { eventId: Id<"events"> }) {
               />
             </span>
             {rank !== undefined && (
-              <span className="dd-winner-hearts">{place(rank)}</span>
+              <span className="dd-winner-hearts">
+                <AwardIcon />
+                {place(rank)}
+              </span>
             )}
           </li>
         );

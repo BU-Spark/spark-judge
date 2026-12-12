@@ -169,6 +169,7 @@ describe("public judged results", () => {
       await (getJudgedResults as any)._handler(f.ctx, { eventId: "event" }),
     ).toEqual({
       winners: [{ award: "Best project", teamId: "team", teamName: "Garden" }],
+      teams: [{ teamId: "team", rank: 1, tied: false }],
     });
   });
   it.each(["draft", "active", "hidden event"])(

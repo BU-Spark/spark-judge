@@ -30,6 +30,7 @@ import {
 import { insertInitialPrizes, PRIZE_INPUT_VALIDATOR } from "./prizes";
 import { EVENT_MODE_VALIDATOR } from "./validators";
 import { getPublishedWinners } from "./resultPublication";
+import { rankByHearts } from "./appreciations";
 import { getOwnTeamPredicate } from "./teamMembership";
 
 async function invalidateJudgeCodeState(
@@ -181,6 +182,13 @@ export const getJudgedResults = query({
           placement: v.optional(v.number()),
         }),
       ),
+      teams: v.array(
+        v.object({
+          teamId: v.id("teams"),
+          rank: v.number(),
+          tied: v.boolean(),
+        }),
+      ),
     }),
   ),
   handler: async (ctx, args) => {
@@ -194,7 +202,32 @@ export const getJudgedResults = query({
       .query("teams")
       .withIndex("by_event", (q) => q.eq("eventId", args.eventId))
       .collect();
-    return { winners: await getPublishedWinners(ctx, event, teams) };
+    const scores = await ctx.db
+      .query("scores")
+      .withIndex("by_event", (q) => q.eq("eventId", args.eventId))
+      .collect();
+    // Rank scored, visible teams by average score; only the rank leaves here.
+    const scored = teams
+      .filter((team) => !team.hidden)
+      .map((team) => {
+        const own = scores.filter((score) => score.teamId === team._id);
+        return {
+          teamId: team._id,
+          judged: own.length > 0,
+          hearts:
+            own.reduce((sum, score) => sum + score.totalScore, 0) /
+            Math.max(own.length, 1),
+        };
+      })
+      .filter((row) => row.judged);
+    return {
+      winners: await getPublishedWinners(ctx, event, teams),
+      teams: rankByHearts(scored).map(({ teamId, rank, tied }) => ({
+        teamId,
+        rank,
+        tied,
+      })),
+    };
   },
 });
 

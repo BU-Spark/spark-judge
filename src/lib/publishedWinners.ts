@@ -22,7 +22,7 @@ export function winnerSummary(winners: PublishedWinner[]): string | null {
   return `${lead}, and ${rest.length} more ${rest.length === 1 ? "award" : "awards"}`;
 }
 
-function ordinal(value: number): string {
+export function ordinal(value: number): string {
   const tens = value % 100;
   if (tens >= 11 && tens <= 13) return `${value}th`;
   switch (value % 10) {

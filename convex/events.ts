@@ -30,7 +30,6 @@ import {
 import { insertInitialPrizes, PRIZE_INPUT_VALIDATOR } from "./prizes";
 import { EVENT_MODE_VALIDATOR } from "./validators";
 import { getPublishedWinners } from "./resultPublication";
-import { rankByHearts } from "./appreciations";
 import { getOwnTeamPredicate } from "./teamMembership";
 
 async function invalidateJudgeCodeState(
@@ -167,7 +166,7 @@ export const listEvents = query({
 
 /**
  * Released winners of a judged event for its public results page: award,
- * placement and team only. Judge scores stay with organizers.
+ * prize placement and team only. Judge scores stay with organizers.
  */
 export const getJudgedResults = query({
   args: { eventId: v.id("events") },
@@ -180,13 +179,6 @@ export const getJudgedResults = query({
           teamId: v.id("teams"),
           teamName: v.string(),
           placement: v.optional(v.number()),
-        }),
-      ),
-      teams: v.array(
-        v.object({
-          teamId: v.id("teams"),
-          rank: v.number(),
-          tied: v.boolean(),
         }),
       ),
     }),
@@ -202,32 +194,9 @@ export const getJudgedResults = query({
       .query("teams")
       .withIndex("by_event", (q) => q.eq("eventId", args.eventId))
       .collect();
-    const scores = await ctx.db
-      .query("scores")
-      .withIndex("by_event", (q) => q.eq("eventId", args.eventId))
-      .collect();
-    // Rank scored, visible teams by average score; only the rank leaves here.
-    const scored = teams
-      .filter((team) => !team.hidden)
-      .map((team) => {
-        const own = scores.filter((score) => score.teamId === team._id);
-        return {
-          teamId: team._id,
-          judged: own.length > 0,
-          hearts:
-            own.reduce((sum, score) => sum + score.totalScore, 0) /
-            Math.max(own.length, 1),
-        };
-      })
-      .filter((row) => row.judged);
-    return {
-      winners: await getPublishedWinners(ctx, event, teams),
-      teams: rankByHearts(scored).map(({ teamId, rank, tied }) => ({
-        teamId,
-        rank,
-        tied,
-      })),
-    };
+    // Awards only: overall placement isn't published, since a track winner
+    // can sit far down the overall order.
+    return { winners: await getPublishedWinners(ctx, event, teams) };
   },
 });
 

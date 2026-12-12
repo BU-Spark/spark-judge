@@ -160,7 +160,7 @@ describe("public judged results", () => {
       await (getEventScores as any)._handler(f.ctx, { eventId: "event" }),
     ).toBeNull();
   });
-  it("lists published winners with placement and no scores", async () => {
+  it("lists published winners without scores or overall placement", async () => {
     const f = fixture("hackathon", false);
     f.event.resultsReleased = true;
     f.tables.prizeWinners[0].placement = 1;
@@ -169,7 +169,6 @@ describe("public judged results", () => {
       await (getJudgedResults as any)._handler(f.ctx, { eventId: "event" }),
     ).toEqual({
       winners: [{ award: "Best project", teamId: "team", teamName: "Garden" }],
-      teams: [{ teamId: "team", rank: 1, tied: false }],
     });
   });
   it.each(["draft", "active", "hidden event"])(

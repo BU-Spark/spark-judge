@@ -567,6 +567,15 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+/* Judged results: award rows, no rank column */
+.dd-awards li {
+  grid-template-columns: minmax(0, 15rem) minmax(0, 1fr);
+}
+.dd-award-label {
+  color: var(--p-muted);
+  font-size: 0.85rem;
+  font-weight: 500;
+}
 .dd-ranking-toggle {
   min-height: 44px;
   margin-top: 0.75rem;
@@ -668,5 +677,9 @@
   .dd-ranking li {
     grid-template-columns: 3rem minmax(0, 1fr) auto;
     gap: 0.75rem;
+  }
+  .dd-awards li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.2rem;
   }
 }

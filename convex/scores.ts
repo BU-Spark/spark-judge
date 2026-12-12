@@ -285,7 +285,7 @@ export const getEventScores = query({
     const userIsAdmin = await isAdmin(ctx);
     const event = await ctx.db.get(args.eventId);
     if (!event || !isHackathonMode(event.mode)) return null;
-    // Public results show placements only (events.getJudgedResults).
+    // Public results show awards only (events.getJudgedResults).
     if (!userIsAdmin) return null;
 
     const scores = await ctx.db

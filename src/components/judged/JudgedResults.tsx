@@ -3,7 +3,7 @@ import { useQuery } from "convex/react";
 import { Link } from "react-router-dom";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
-import { ordinal, winnerAwardLabel } from "../../lib/publishedWinners";
+import { winnerAwardLabel } from "../../lib/publishedWinners";
 import { projectPitch } from "../../lib/projectPitch";
 import { TeamTitle } from "../ui/TeamTitle";
 import { ProjectArt } from "../home/EventStage";
@@ -36,58 +36,18 @@ type JudgedResultsProps = {
   onBack: () => void;
 };
 
-/** Ranked rows shown before "Show all", as on Demo Day. */
-const RANKING_PREVIEW = 10;
-
 const teamPath = (eventId: string, teamId: string) =>
   `/event/${eventId}/team/${teamId}`;
 
-const place = (rank: number) => `${ordinal(rank)} place`;
-
-/** Winners of a published judged event: award and placement, never scores. */
-function JudgedWinners({ eventId }: { eventId: Id<"events"> }) {
-  const results = useQuery(api.events.getJudgedResults, { eventId });
-  if (!results || results.winners.length === 0) return null;
-  const rankByTeam = new Map(
-    results.teams.map((row) => [String(row.teamId), row.rank]),
-  );
-  return (
-    <ul className="dd-winners">
-      {results.winners.map((winner) => {
-        const rank = rankByTeam.get(String(winner.teamId));
-        return (
-          <li key={`${winner.award}-${winner.placement ?? 0}-${winner.teamId}`}>
-            <span className="dd-winner-award">{winnerAwardLabel(winner)}</span>
-            <span className="dd-winner-name">
-              <TeamTitle
-                name={winner.teamName}
-                wrap={(project) => (
-                  <Link to={teamPath(eventId, winner.teamId)}>{project}</Link>
-                )}
-              />
-            </span>
-            {rank !== undefined && (
-              <span className="dd-winner-hearts">
-                <AwardIcon />
-                {place(rank)}
-              </span>
-            )}
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
 /**
- * Public results page for a judged event. Same page as Demo Day's published
- * results, with placements in place of heart counts.
+ * Public results page for a judged event: Demo Day's published-results page,
+ * with the headline award as the one card and every other award as a row.
+ * No overall placement, since a track winner can sit far down that order.
  */
 export function JudgedResults({ eventId, event, onBack }: JudgedResultsProps) {
   const results = useQuery(api.events.getJudgedResults, { eventId });
   const [searchQuery, setSearchQuery] = useState("");
   const [track, setTrack] = useState<string | null>(null);
-  const [showAllRanks, setShowAllRanks] = useState(false);
   const visibleTeams = useMemo(
     () => event.teams.filter((team) => !team.hidden),
     [event.teams],
@@ -118,13 +78,19 @@ export function JudgedResults({ eventId, event, onBack }: JudgedResultsProps) {
   const teamsById = new Map(
     visibleTeams.map((team) => [String(team._id), team]),
   );
-  const ranking = (results?.teams ?? []).filter((row) =>
-    teamsById.has(String(row.teamId)),
+  // Winners come in display order, headline award first.
+  const winners = (results?.winners ?? []).filter((winner) =>
+    teamsById.has(String(winner.teamId)),
   );
-  const rankByTeam = new Map(ranking.map((row) => [String(row.teamId), row.rank]));
-  const shownRanking = showAllRanks
-    ? ranking
-    : ranking.slice(0, RANKING_PREVIEW);
+  const [headline, ...otherAwards] = winners;
+  const awardsByTeam = new Map<string, string[]>();
+  for (const winner of winners) {
+    const key = String(winner.teamId);
+    awardsByTeam.set(key, [
+      ...(awardsByTeam.get(key) ?? []),
+      winnerAwardLabel(winner),
+    ]);
+  }
 
   return (
     <ParticipationFrame mode="hackathon">
@@ -155,33 +121,47 @@ export function JudgedResults({ eventId, event, onBack }: JudgedResultsProps) {
           <section className="dd-allowance" aria-label="Results">
             <AwardIcon />
             <h2>Results are in</h2>
-            <p>See how every project did below.</p>
+            <p>See the winners below.</p>
           </section>
         </header>
 
-        {results && (
+        {headline && (
           <section className="dd-published" aria-labelledby="jr-published-title">
             <div className="dd-results-heading">
-              <h2 id="jr-published-title">Results</h2>
+              <h2 id="jr-published-title">Winners</h2>
               <span>
-                {visibleTeams.length} project
-                {visibleTeams.length === 1 ? "" : "s"}
+                {winners.length} award{winners.length === 1 ? "" : "s"}
               </span>
             </div>
-            <JudgedWinners eventId={eventId} />
-            {ranking.length > 0 && (
+            <ul className="dd-winners">
+              <li>
+                <span className="dd-winner-award">
+                  {winnerAwardLabel(headline)}
+                </span>
+                <span className="dd-winner-name">
+                  <TeamTitle
+                    name={headline.teamName}
+                    wrap={(project) => (
+                      <Link to={teamPath(eventId, headline.teamId)}>
+                        {project}
+                      </Link>
+                    )}
+                  />
+                </span>
+              </li>
+            </ul>
+            {otherAwards.length > 0 && (
               <>
-                <h3 className="dd-ranking-title">All projects by placement</h3>
-                <ol className="dd-ranking">
-                  {shownRanking.map((row) => {
-                    const team = teamsById.get(String(row.teamId))!;
+                <h3 className="dd-ranking-title">More awards</h3>
+                <ol className="dd-ranking dd-awards">
+                  {otherAwards.map((winner) => {
+                    const team = teamsById.get(String(winner.teamId))!;
                     return (
-                      <li key={row.teamId}>
-                        <span className="dd-ranking-rank">
-                          {row.rank}
-                          {row.tied && (
-                            <span className="dd-ranking-tied">Tied</span>
-                          )}
+                      <li
+                        key={`${winner.award}-${winner.placement ?? 0}-${winner.teamId}`}
+                      >
+                        <span className="dd-award-label">
+                          {winnerAwardLabel(winner)}
                         </span>
                         <span className="dd-ranking-name">
                           <TeamTitle
@@ -196,22 +176,10 @@ export function JudgedResults({ eventId, event, onBack }: JudgedResultsProps) {
                             <span className="dd-ranking-course">{team.track}</span>
                           )}
                         </span>
-                        <span className="dd-ranking-hearts">{place(row.rank)}</span>
                       </li>
                     );
                   })}
                 </ol>
-                {ranking.length > RANKING_PREVIEW && (
-                  <button
-                    className="dd-ranking-toggle"
-                    aria-expanded={showAllRanks}
-                    onClick={() => setShowAllRanks(!showAllRanks)}
-                  >
-                    {showAllRanks
-                      ? "Show top 10"
-                      : `Show all ${ranking.length} projects`}
-                  </button>
-                )}
               </>
             )}
           </section>
@@ -295,14 +263,14 @@ export function JudgedResults({ eventId, event, onBack }: JudgedResultsProps) {
                       Full project <DirectionIcon />
                     </Link>
                     <div className="dd-card-spacer" />
-                    <p className="dd-card-closed">
-                      <span>
-                        <AwardIcon />
-                        {rankByTeam.has(String(team._id))
-                          ? place(rankByTeam.get(String(team._id))!)
-                          : "Not ranked"}
-                      </span>
-                    </p>
+                    {awardsByTeam.has(String(team._id)) && (
+                      <p className="dd-card-closed">
+                        <span>
+                          <AwardIcon />
+                          {awardsByTeam.get(String(team._id))!.join(" · ")}
+                        </span>
+                      </p>
+                    )}
                   </div>
                 </li>
               );

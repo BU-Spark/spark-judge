@@ -17,6 +17,7 @@ import {
   DirectionIcon,
 } from "../participation/ParticipationChrome";
 import { requestSignIn } from "../../lib/signIn";
+import { formatEventWhen } from "../../lib/eventWhen";
 import "./demo-day.css";
 
 type DemoTeam = {
@@ -48,23 +49,6 @@ export type AppreciationData = FunctionReturnType<
   typeof api.appreciations.getTeamAppreciations
 >;
 export type AppreciationController = ReturnType<typeof useAppreciation>;
-
-const EASTERN = "America/New_York";
-
-function formatEventWhen(startDate: number, endDate: number) {
-  const day = new Intl.DateTimeFormat("en-US", {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-    timeZone: EASTERN,
-  }).format(startDate);
-  const time = new Intl.DateTimeFormat("en-US", {
-    hour: "numeric",
-    minute: "2-digit",
-    timeZone: EASTERN,
-  });
-  return `${day} · ${time.format(startDate)} – ${time.format(endDate)} ET`;
-}
 
 function votingLabel(status: string, published: boolean) {
   if (status === "active") return "Voting open";
@@ -559,7 +543,7 @@ export function DemoDayBrowseView({
 }
 
 /** The Demo Day series shapes from the homepage card, kept decorative. */
-function DemoDayMastheadArt() {
+export function DemoDayMastheadArt() {
   return (
     <svg
       className="dd-masthead-art"

@@ -285,9 +285,8 @@ export const getEventScores = query({
     const userIsAdmin = await isAdmin(ctx);
     const event = await ctx.db.get(args.eventId);
     if (!event || !isHackathonMode(event.mode)) return null;
-    if (!userIsAdmin && (
-      !event.resultsReleased || computeEventStatus(event) !== "past" || !(await canAccessEvent(ctx, event))
-    )) return null;
+    // Public results show placements only (events.getJudgedResults).
+    if (!userIsAdmin) return null;
 
     const scores = await ctx.db
       .query("scores")
@@ -299,7 +298,7 @@ export const getEventScores = query({
       .withIndex("by_event", (q) => q.eq("eventId", args.eventId))
       .collect();
 
-    const teamScores = teams.filter((team) => userIsAdmin || !team.hidden).map((team) => {
+    const teamScores = teams.map((team) => {
       const teamScoresList = scores.filter((s) => s.teamId === team._id);
       const avgTotal =
         teamScoresList.length > 0
@@ -307,11 +306,6 @@ export const getEventScores = query({
             teamScoresList.length
           : 0;
 
-      if (!userIsAdmin) return {
-        team: { _id: team._id, name: team.name },
-        averageScore: avgTotal,
-        judgeCount: teamScoresList.length,
-      };
       return {
         team,
         averageScore: avgTotal,

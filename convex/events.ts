@@ -164,6 +164,40 @@ export const listEvents = query({
   },
 });
 
+/**
+ * Released winners of a judged event for its public results page: award,
+ * placement and team only. Judge scores stay with organizers.
+ */
+export const getJudgedResults = query({
+  args: { eventId: v.id("events") },
+  returns: v.union(
+    v.null(),
+    v.object({
+      winners: v.array(
+        v.object({
+          award: v.string(),
+          teamId: v.id("teams"),
+          teamName: v.string(),
+          placement: v.optional(v.number()),
+        }),
+      ),
+    }),
+  ),
+  handler: async (ctx, args) => {
+    const event = await ctx.db.get(args.eventId);
+    if (!event || !(await canAccessEvent(ctx, event))) return null;
+    if (!isHackathonMode(event.mode)) return null;
+    if (!event.resultsReleased || computeEventStatus(event) !== "past") {
+      return null;
+    }
+    const teams = await ctx.db
+      .query("teams")
+      .withIndex("by_event", (q) => q.eq("eventId", args.eventId))
+      .collect();
+    return { winners: await getPublishedWinners(ctx, event, teams) };
+  },
+});
+
 export const getEvent = query({
   args: { eventId: v.id("events") },
   returns: v.union(v.null(), v.any()),

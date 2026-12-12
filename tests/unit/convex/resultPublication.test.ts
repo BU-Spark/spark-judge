@@ -6,6 +6,7 @@ import {
   setWinners,
   withdrawResults,
 } from "../../../convex/scores";
+import { getJudgedResults } from "../../../convex/events";
 import {
   getResultReadiness,
   type ResultsInput,
@@ -151,23 +152,27 @@ describe("publication boundaries", () => {
     expect(f.db.patch).not.toHaveBeenCalled();
   });
 });
-describe("participant score summaries", () => {
-  it("returns published summaries without judge details or hidden teams", async () => {
+describe("public judged results", () => {
+  it("never gives judge scores to non-admins, even once published", async () => {
     const f = fixture("hackathon", false);
     f.event.resultsReleased = true;
-    f.tables.teams.push({ _id: "hidden", name: "Secret", hidden: true });
     expect(
       await (getEventScores as any)._handler(f.ctx, { eventId: "event" }),
-    ).toEqual([
-      {
-        team: { _id: "team", name: "Garden" },
-        averageScore: 4.5,
-        judgeCount: 1,
-      },
-    ]);
+    ).toBeNull();
+  });
+  it("lists published winners with placement and no scores", async () => {
+    const f = fixture("hackathon", false);
+    f.event.resultsReleased = true;
+    f.tables.prizeWinners[0].placement = 1;
+    f.tables.teams.push({ _id: "hidden", name: "Secret", hidden: true });
+    expect(
+      await (getJudgedResults as any)._handler(f.ctx, { eventId: "event" }),
+    ).toEqual({
+      winners: [{ award: "Best project", teamId: "team", teamName: "Garden" }],
+    });
   });
   it.each(["draft", "active", "hidden event"])(
-    "does not expose summaries for %s",
+    "does not list winners for %s",
     async (condition) => {
       const f = fixture("hackathon", false);
       f.event.resultsReleased = true;
@@ -175,7 +180,7 @@ describe("participant score summaries", () => {
       if (condition === "active") f.event.endDate = Date.now() + 100000;
       if (condition === "hidden event") f.event.hidden = true;
       expect(
-        await (getEventScores as any)._handler(f.ctx, { eventId: "event" }),
+        await (getJudgedResults as any)._handler(f.ctx, { eventId: "event" }),
       ).toBeNull();
     },
   );

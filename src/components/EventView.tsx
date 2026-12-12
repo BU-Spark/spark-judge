@@ -10,6 +10,7 @@ import { ProjectDescription } from "./ui/ProjectDescription";
 import { ErrorState } from "./ui/ErrorState";
 import { CodeAndTellVoteView } from "./code-and-tell/CodeAndTellVoteView";
 import { DemoDayBrowse } from "./demo-day";
+import { JudgedResults, JudgedWinners } from "./judged/JudgedResults";
 import { JudgeCodeModal } from "./JudgeCodeModal";
 import { getEventDisplayLabel, getEventMode } from "../lib/eventModes";
 import { formatDate, formatDateTime } from "../lib/utils";
@@ -407,31 +408,7 @@ export function EventView({
 
   // Published results are public; only judges get the scoring workspace.
   if (!judgeStatus && event.status === "past" && event.resultsReleased) {
-    return (
-      <div className="fi-ev-page participation participation--hackathon">
-        <button
-          type="button"
-          onClick={onBack}
-          className="fi-key fi-key--sm fi-ev-back"
-        >
-          Back to events
-        </button>
-        <section className="fi-ev-face" aria-labelledby="fi-ev-event-name">
-          <div className="fi-module fi-ev-module" style={modeStyle}>
-            <div className="fi-ev-status">
-              <span className="fi-ev-chip">Results</span>
-              <span className="fi-ev-chip fi-ev-chip--mode">
-                {getEventDisplayLabel(event.mode)}
-              </span>
-            </div>
-            <h1 className="fi-ev-name" id="fi-ev-event-name">
-              {event.name}
-            </h1>
-          </div>
-        </section>
-        <ResultsView eventId={eventId} />
-      </div>
-    );
+    return <JudgedResults eventId={eventId} event={event} onBack={onBack} />;
   }
 
   if (!judgeStatus) {
@@ -627,7 +604,10 @@ export function EventView({
       )}
 
       {event.status === "past" && event.resultsReleased && (
-        <ResultsView eventId={eventId} />
+        <section className="jr-embedded" aria-labelledby="jr-embedded-title">
+          <h2 id="jr-embedded-title">Results</h2>
+          <JudgedWinners eventId={eventId} />
+        </section>
       )}
 
       {showWizard && judgeStatus && !scoringLocked && (
@@ -648,142 +628,6 @@ export function EventView({
           initialTeamId={initialTeamId}
         />
       )}
-    </div>
-  );
-}
-
-function ResultsView({ eventId }: { eventId: Id<"events"> }) {
-  const event = useQuery(api.events.getEvent, { eventId });
-  const eventScores = useQuery(api.scores.getEventScores, { eventId });
-  const prizeWinners = useQuery(api.prizes.listPrizeWinners, { eventId });
-
-  if (!event || !eventScores || prizeWinners === undefined) return null;
-
-  const overallWinnerTeam = event.overallWinner
-    ? event.teams.find((t: any) => t._id === event.overallWinner)
-    : null;
-  const hasPrizeWinners = prizeWinners.length > 0;
-  const groupedPrizeWinners = hasPrizeWinners
-    ? prizeWinners.reduce<Record<string, any[]>>((acc, row: any) => {
-        const key = row.prizeId as string;
-        if (!acc[key]) acc[key] = [];
-        acc[key].push(row);
-        return acc;
-      }, {})
-    : {};
-
-  return (
-    <div className="fi-ev-results">
-      {hasPrizeWinners ? (
-        <section className="fi-ev-zone" aria-labelledby="fi-ev-prizes-h">
-          <div className="fi-ev-zone-head">
-            <h2 className="fi-zone" id="fi-ev-prizes-h">
-              Prize winners
-            </h2>
-            <span className="fi-engraved">
-              Final placements · {pad2(Object.keys(groupedPrizeWinners).length)}{" "}
-              prizes
-            </span>
-          </div>
-          <div className="fi-ev-prize-list">
-            {Object.values(groupedPrizeWinners).map((winnerRows: any[]) => {
-              const first = winnerRows[0];
-              const prizeName = first?.prize?.name || "Prize";
-              return (
-                <div key={first.prizeId} className="fi-ev-prize-row">
-                  <h3 className="fi-ev-prize-name">{prizeName}</h3>
-                  <div className="fi-ev-prize-teams">
-                    {winnerRows
-                      .sort(
-                        (a: any, b: any) =>
-                          (a.placement ?? 999) - (b.placement ?? 999),
-                      )
-                      .map((row: any) => (
-                        <div key={row._id} className="fi-ev-prize-team">
-                          <span className="fi-ev-prize-team-name">
-                            {row.team?.name || "Unknown Team"}
-                          </span>
-                          {typeof row.placement === "number" ? (
-                            <span className="fi-engraved-sm">
-                              Placement {row.placement}
-                            </span>
-                          ) : row.notes ? (
-                            <span className="fi-engraved-sm">{row.notes}</span>
-                          ) : null}
-                        </div>
-                      ))}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-      ) : (
-        <section className="fi-ev-zone" aria-labelledby="fi-ev-overall-h">
-          <div className="fi-ev-zone-head">
-            <h2 className="fi-zone" id="fi-ev-overall-h">
-              Winners
-            </h2>
-            <span className="fi-engraved">Released results</span>
-          </div>
-          <div className="fi-ev-winners">
-            <article className="fi-module fi-ev-winner-module">
-              <span className="fi-ev-chip">Overall winner</span>
-              <p className="fi-ev-winner-name">
-                {overallWinnerTeam ? overallWinnerTeam.name : "TBD"}
-              </p>
-            </article>
-            {event.categoryWinners && event.categoryWinners.length > 0 && (
-              <div className="fi-ev-ledger">
-                {event.categoryWinners.map(
-                  (winner: { category: string; teamId: Id<"teams"> }) => {
-                    const team = event.teams.find(
-                      (t: any) => t._id === winner.teamId,
-                    );
-                    return (
-                      <div key={winner.category} className="fi-ev-ledger-row">
-                        <span className="fi-ev-ledger-rank">
-                          {winner.category}
-                        </span>
-                        <span className="fi-ev-ledger-name">
-                          {team?.name || "Unknown"}
-                        </span>
-                        <span className="fi-ev-stamp">Winner</span>
-                      </div>
-                    );
-                  },
-                )}
-              </div>
-            )}
-          </div>
-        </section>
-      )}
-
-      <section className="fi-ev-zone" aria-labelledby="fi-ev-scores-h">
-        <div className="fi-ev-zone-head">
-          <h2 className="fi-zone" id="fi-ev-scores-h">
-            All scores
-          </h2>
-          <span className="fi-engraved">
-            Event log · {pad2(eventScores.length)} records
-          </span>
-        </div>
-        <div className="fi-ev-ledger">
-          {eventScores.map((teamScore: any, index: number) => (
-            <div key={teamScore.team._id} className="fi-ev-ledger-row">
-              <span className="fi-ev-ledger-rank">#{pad2(index + 1)}</span>
-              <span className="fi-ev-ledger-name">{teamScore.team.name}</span>
-              <span className="fi-readout">
-                {teamScore.averageScore.toFixed(2)}
-              </span>
-              <span className="fi-ev-stamp">
-                {teamScore.judgeCount}{" "}
-                {teamScore.judgeCount === 1 ? "judge" : "judges"}
-              </span>
-            </div>
-          ))}
-        </div>
-      </section>
     </div>
   );
 }

@@ -3,7 +3,7 @@ import { useQuery } from "convex/react";
 import { Link } from "react-router-dom";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
-import { winnerAwardLabel } from "../../lib/publishedWinners";
+import { overallWinner, winnerAwardLabel } from "../../lib/publishedWinners";
 import { projectPitch } from "../../lib/projectPitch";
 import { TeamTitle } from "../ui/TeamTitle";
 import { ProjectArt } from "../home/EventStage";
@@ -41,7 +41,7 @@ const teamPath = (eventId: string, teamId: string) =>
 
 /**
  * Public results page for a judged event: Demo Day's published-results page,
- * with the headline award as the one card and every other award as a row.
+ * with the overall award as the one card and every other award as a row.
  * No overall placement, since a track winner can sit far down that order.
  */
 export function JudgedResults({ eventId, event, onBack }: JudgedResultsProps) {
@@ -78,11 +78,12 @@ export function JudgedResults({ eventId, event, onBack }: JudgedResultsProps) {
   const teamsById = new Map(
     visibleTeams.map((team) => [String(team._id), team]),
   );
-  // Winners come in display order, headline award first.
   const winners = (results?.winners ?? []).filter((winner) =>
     teamsById.has(String(winner.teamId)),
   );
-  const [headline, ...otherAwards] = winners;
+  // Only the overall award gets the card, whatever order prizes were set in.
+  const headline = overallWinner(winners);
+  const otherAwards = winners.filter((winner) => winner !== headline);
   const awardsByTeam = new Map<string, string[]>();
   for (const winner of winners) {
     const key = String(winner.teamId);
@@ -125,34 +126,39 @@ export function JudgedResults({ eventId, event, onBack }: JudgedResultsProps) {
           </section>
         </header>
 
-        {headline && (
-          <section className="dd-published" aria-labelledby="jr-published-title">
+        {winners.length > 0 && (
+          <section
+            className="dd-published"
+            aria-labelledby="jr-published-title"
+          >
             <div className="dd-results-heading">
               <h2 id="jr-published-title">Winners</h2>
               <span>
                 {winners.length} award{winners.length === 1 ? "" : "s"}
               </span>
             </div>
-            <ul className="dd-winners">
-              <li>
-                <span className="dd-winner-award">
-                  {winnerAwardLabel(headline)}
-                </span>
-                <span className="dd-winner-name">
-                  <TeamTitle
-                    name={headline.teamName}
-                    wrap={(project) => (
-                      <Link to={teamPath(eventId, headline.teamId)}>
-                        {project}
-                      </Link>
-                    )}
-                  />
-                </span>
-              </li>
-            </ul>
+            {headline && (
+              <ul className="dd-winners">
+                <li>
+                  <span className="dd-winner-award">
+                    {winnerAwardLabel(headline)}
+                  </span>
+                  <span className="dd-winner-name">
+                    <TeamTitle
+                      name={headline.teamName}
+                      wrap={(project) => (
+                        <Link to={teamPath(eventId, headline.teamId)}>
+                          {project}
+                        </Link>
+                      )}
+                    />
+                  </span>
+                </li>
+              </ul>
+            )}
             {otherAwards.length > 0 && (
               <>
-                <h3 className="dd-ranking-title">More awards</h3>
+                {headline && <h3 className="dd-ranking-title">More awards</h3>}
                 <ol className="dd-ranking dd-awards">
                   {otherAwards.map((winner) => {
                     const team = teamsById.get(String(winner.teamId))!;
@@ -173,7 +179,9 @@ export function JudgedResults({ eventId, event, onBack }: JudgedResultsProps) {
                             )}
                           />
                           {team.track?.trim() && (
-                            <span className="dd-ranking-course">{team.track}</span>
+                            <span className="dd-ranking-course">
+                              {team.track}
+                            </span>
                           )}
                         </span>
                       </li>
@@ -197,7 +205,11 @@ export function JudgedResults({ eventId, event, onBack }: JudgedResultsProps) {
           </label>
           {tracks.length > 0 && (
             <div className="dd-filters">
-              <div className="dd-chips" role="group" aria-label="Filter by track">
+              <div
+                className="dd-chips"
+                role="group"
+                aria-label="Filter by track"
+              >
                 <button aria-pressed={!track} onClick={() => setTrack(null)}>
                   All Tracks
                 </button>
@@ -286,7 +298,14 @@ export function JudgedResults({ eventId, event, onBack }: JudgedResultsProps) {
 function AwardIcon() {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true">
-      <circle cx="12" cy="9" r="5.5" fill="none" stroke="currentColor" strokeWidth="1.8" />
+      <circle
+        cx="12"
+        cy="9"
+        r="5.5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+      />
       <path
         d="m8.6 13.4-1.6 7.1 5-2.6 5 2.6-1.6-7.1"
         fill="none"

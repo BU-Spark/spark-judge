@@ -13,6 +13,22 @@ export function winnerAwardLabel(winner: PublishedWinner): string {
     : `${winner.award} · ${ordinal(winner.placement)}`;
 }
 
+/**
+ * The overall award's winner ("Best Overall", "Top Overall", or the older
+ * "Overall winner"), first place when it has placements. Null when the event
+ * gave no overall award.
+ */
+export function overallWinner<T extends PublishedWinner>(
+  winners: T[],
+): T | null {
+  const overall = winners.filter((winner) => /\boverall\b/i.test(winner.award));
+  return (
+    overall.find((winner) => (winner.placement ?? 1) === 1) ??
+    overall[0] ??
+    null
+  );
+}
+
 /** "Top Overall: EMBR, and 12 more awards" for a one-line summary. */
 export function winnerSummary(winners: PublishedWinner[]): string | null {
   const [headline, ...rest] = winners;

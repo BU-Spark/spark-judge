@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { getPublishedWinners } from "../../../convex/resultPublication";
-import { winnerSummary } from "../../../src/lib/publishedWinners";
+import { overallWinner, winnerSummary } from "../../../src/lib/publishedWinners";
 
 function ctxWith(rows: Record<string, any[]>) {
   const query = (table: string) => {
@@ -101,5 +101,29 @@ describe("winnerSummary", () => {
     expect(winnerSummary([winner("Winner", "StutterStep, Inc.")])).toBe("Winner: StutterStep, Inc.");
     expect(winnerSummary([winner("Grand Prize", "EMBR", 1)])).toBe("Grand Prize · 1st: EMBR");
     expect(winnerSummary([])).toBeNull();
+  });
+});
+
+describe("overallWinner", () => {
+  const row = (award: string, teamId: string, placement?: number) => ({
+    award,
+    teamId,
+    teamName: teamId,
+    ...(placement === undefined ? {} : { placement }),
+  });
+  it("picks the overall award wherever it sits in the order", () => {
+    expect(
+      overallWinner([row("Best Use of Figma", "a"), row("Best Overall", "b")])
+        ?.teamId,
+    ).toBe("b");
+  });
+  it("picks first place when the overall award has placements", () => {
+    expect(
+      overallWinner([row("Top Overall", "a", 2), row("Top Overall", "b", 1)])
+        ?.teamId,
+    ).toBe("b");
+  });
+  it("is null when no award is the overall one", () => {
+    expect(overallWinner([row("Art & Design #1", "a")])).toBeNull();
   });
 });
